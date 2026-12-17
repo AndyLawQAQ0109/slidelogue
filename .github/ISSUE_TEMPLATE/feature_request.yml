@@ -1,0 +1,15 @@
+name: An idea
+description: Something the app could do, or do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: What you use the recordings for, and where the app gets in the way or stops short.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?

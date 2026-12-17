@@ -1,0 +1,2 @@
+# Run by bash on Linux, which takes no CRLF; build.py also checks its exact content.
+*.sh text eol=lf

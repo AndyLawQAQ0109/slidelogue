@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A security problem
+    url: https://github.com/AndyLawQAQ0109/slidelogue/security/advisories/new
+    about: Report it privately, so that it can be fixed before everyone knows of it.
+  - name: How do I…?
+    url: https://github.com/AndyLawQAQ0109/slidelogue/blob/main/docs/USER_GUIDE.md
+    about: The user guide covers everything the app does.

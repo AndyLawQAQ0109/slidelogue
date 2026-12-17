@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+env/
+dist/
+build/
+*.egg-info/
+*.spec
+
+# Secrets / local config
+.env
+.env.*
+*.pem
+*.key
+secrets.*
+# Exported browser cookies: each one is a signed-in YouTube session
+cookies*.txt
+*cookies.txt
+
+# App output: downloaded videos and generated transcripts
+# (protects against a user pointing the save folder inside the repo)
+*.mp4
+*.mkv
+*.webm
+*.mov
+*.m4v
+*.avi
+*.m4a
+*.mp3
+*.wav
+*.srt
+*.vtt
+*.json
+*.tsv
+
+# Whisper model weights
+*.pt
+
+# Editors / OS
+.vscode/
+.idea/
+.claude/
+Thumbs.db
+desktop.ini
+*.log
+# Run logs written by the app (see slidelogue/run_log.py)
+logs/

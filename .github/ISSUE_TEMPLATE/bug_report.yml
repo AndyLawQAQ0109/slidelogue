@@ -1,0 +1,56 @@
+name: Something does not work
+description: The app fails, or its slides, transcript or notes are wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for writing. What the app cannot do yet is under [Known limitations](https://github.com/AndyLawQAQ0109/slidelogue#known-limitations).
+
+        **Everything here is public.** Never attach `youtube_cookies.txt` or a cookie: whoever has it is signed in as you. Something that could harm users belongs in a [private report](https://github.com/AndyLawQAQ0109/slidelogue/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: The exact words of a message help, and so does a screenshot.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be made to happen again?
+      description: For example the link, or what kind of recording it is, and the settings you changed.
+  - type: input
+    id: version
+    attributes:
+      label: Version of Slidelogue
+      description: >-
+        It is in the name of the file you downloaded, and on Windows also under
+        Settings > Apps > Installed apps. If you run it from source, give the commit.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: details
+    attributes:
+      label: More about the computer
+      description: On Linux, which one and its version. If transcribing is the problem, also the graphics card.
+      placeholder: Ubuntu 24.04, no NVIDIA card
+  - type: textarea
+    id: log
+    attributes:
+      label: Log of that run
+      description: |
+        Drag the file in here. The Activity log names it; it is in `%LOCALAPPDATA%\Slidelogue\logs`, or on Linux in `~/.local/share/Slidelogue/logs`. If the app said "Something went wrong" or "Unexpected error", add `errors.log` from the same folder.
+
+        Logs hold the names and links of your videos and the folders they are in. Look through them first, and take out what you would rather not show.

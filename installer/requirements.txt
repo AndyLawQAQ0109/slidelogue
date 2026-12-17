@@ -1,0 +1,43 @@
+# Exactly what goes into the installed app, so that a build can be repeated: pip
+# gets nothing that is not listed here. To update: install requirements.txt,
+# msvc-runtime and the two for building in a fresh environment, run the tests, and
+# copy all the versions from `pip freeze --all`, without pip itself. With another
+# version of tokenizers, also run rust_licences.py.
+ctranslate2==4.9.3
+faster-whisper==1.2.1
+huggingface_hub==2.7.0
+numpy==2.5.5
+sv_ttk==2.6.1
+tokenizers==0.23.3
+tqdm==4.70.1
+
+# Microsoft's C++ runtime, which ctranslate2 and Python need
+msvc-runtime==14.51.36231; sys_platform == "win32"
+
+# What faster-whisper and huggingface_hub bring along. Not all of it is shipped.
+anyio==4.16.0
+av==19.1.0
+click==8.5.1
+colorama==0.4.6
+filelock==4.5.3
+flatbuffers==26.12.11
+fsspec==2026.9.0
+h11==0.16.0
+hf-xet==1.8.2
+httpcore2==2.18.1
+httpx2==2.18.1
+idna==3.22
+onnxruntime==1.32.0
+packaging==26.4
+protobuf==7.37.0
+PyYAML==6.0.4
+truststore==0.10.5
+typing_extensions==4.16.0
+
+# Only for building
+altgraph==0.17.5
+pefile==2024.8.26; sys_platform == "win32"
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11
+pywin32-ctypes==0.2.3; sys_platform == "win32"
+setuptools==84.2.1
