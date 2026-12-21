@@ -8,7 +8,7 @@ Whisper runs locally, with no account or API key.
 
 [![Download for Windows](docs/windows.svg)][windows] [![Download for Linux](docs/linux.svg)][linux]
 
-[v0.1.1 release notes][release] · [Latest release](../../releases/latest) · [Install](#install) · [User guide](docs/USER_GUIDE.md)
+[v0.1.1 release notes][release] · [Latest release](https://github.com/AndyLawQAQ0109/slidelogue/releases/latest) · [Install](#install) · [User guide](docs/USER_GUIDE.md)
 
 **Try the sample** · [PDF handout](docs/samples/pitch.notes.pdf) · [Markdown notes](docs/samples/pitch.notes.md) · [Searchable course (ZIP)](docs/samples/sound-lab.zip?raw=true)
 
@@ -70,7 +70,7 @@ Run `Slidelogue/install.sh` to add a menu entry. [Linux setup and removal](docs/
 - PDF export needs Edge or Chrome on Windows, or Chrome, Edge or Chromium
   installed outside Flatpak on Linux. GPU transcription requires NVIDIA on Windows.
 
-[More limitations](docs/USER_GUIDE.md#known-limitations) · [Report a bug](../../issues/new/choose) · [Report a security issue privately](SECURITY.md)
+[More limitations](docs/USER_GUIDE.md#known-limitations) · [Report a bug](https://github.com/AndyLawQAQ0109/slidelogue/issues/new/choose) · [Report a security issue privately](SECURITY.md)
 
 ## Run from source
 
