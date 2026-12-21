@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="216" height="46" viewBox="0 0 216 46" role="img" aria-label="Download for Linux">
+  <rect x="0.5" y="0.5" width="215" height="45" rx="9" fill="#ffc450" stroke="#17242c" stroke-opacity=".15"/>
+  <path d="M25 13v14m-6-6 6 6 6-6M16 28v4h18v-4" fill="none" stroke="#17242c" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="46" y="29" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" fill="#17242c">Download for Linux</text>
+</svg>

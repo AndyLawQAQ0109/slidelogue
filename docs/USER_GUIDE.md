@@ -394,8 +394,8 @@ The app works the same on Linux, but for this:
 - **`.url` files** still say where each transcript came from, but most file managers do
   not open the recording when you double-click them. The times in the course notes page do.
 - **Updating and removing** goes by the folder you unpacked: unpack a newer version over
-  it, or run its `install.sh --remove` and then delete it. The
-  [README](../README.md#linux) has the commands.
+  it. Run `Slidelogue/install.sh` again if you move the folder. To uninstall,
+  run `Slidelogue/install.sh --remove` and then delete the folder.
 
 ## Updating and uninstalling
 
@@ -410,5 +410,41 @@ Uninstalling asks whether to delete those too, in every folder you have used for
 downloads. If one is on a disk that is not connected, it says which, so that you can
 connect the disk and try again. Videos, transcripts and notes are never touched.
 
-Only download videos you are authorized to download and follow YouTube's terms
-and applicable copyright rules.
+## Known limitations
+
+Slides are found by comparing pictures, and some videos fool it:
+
+- **Spreadsheets and tables with a moving highlight**: each newly selected row is
+  saved as another slide.
+- **Videos inside a slide**: a large video saves a picture each time its shot
+  changes, and one that pauses for a few seconds can add one more.
+- **Slow fades**: when every slide fades in and out over 3 seconds or more and stays
+  still for only about 3, about half the slides are missed. 5 seconds still is fine.
+- **Tiny changes**: two slides that differ only by a stroke of one small letter, such as
+  c and e in 20-point type, can be saved as one.
+- **Presenter in front of the slides** is for a teacher standing before the slides.
+  On videos with a webcam picture in a corner, or that cut to a full-screen speaker,
+  leave it off: it can drop parts of slides that build up step by step.
+
+And elsewhere:
+
+- Graphics card support needs an NVIDIA card, and Windows: on Linux, and with other
+  cards, the processor transcribes.
+- On Linux, moving the downloads while a video is transcribed is not stopped as it is on
+  Windows. Wait for the run to end first.
+- Bilibili sometimes refuses a download (HTTP 403). The app says so; yt-dlp on its
+  own is refused too.
+
+Something else wrong? Please [open an issue](https://github.com/AndyLawQAQ0109/slidelogue/issues/new/choose) with the
+relevant error lines. **Review them first.** Remove private titles, links, paths,
+tokens and cookies. Never post an entire log or a sign-in file. The Activity log names
+the run log in `%LOCALAPPDATA%\Slidelogue\logs` on Windows or
+`~/.local/share/Slidelogue/logs` on Linux. Unexpected errors go to `errors.log` there.
+
+## Responsible use
+
+Start with your own recordings. Only use a link when the site and the rights holder
+allow the download and automated access. Being able to watch a recording, including
+through a subscription, does not by itself grant permission to download it. Follow
+applicable law and the site's terms, including [YouTube's terms](https://www.youtube.com/static?template=terms).
+Slidelogue is independent of these sites.

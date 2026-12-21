@@ -4,14 +4,16 @@ Reports of what goes wrong are the most useful help there is: please
 [open an issue](https://github.com/AndyLawQAQ0109/slidelogue/issues/new/choose). A security
 problem goes [another way](SECURITY.md).
 
+Please follow our [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Changing the code
 
 For anything larger than a small fix, please open an issue first, so that no work is
 wasted on something that does not fit.
 
-1. Set it up as in [Run from source](README.md#run-from-source).
+1. Set it up as in [Run from source](docs/DEVELOPMENT.md#run-from-source).
 2. Make the change on a branch, with a test for it where one is possible.
-3. Run the [tests](README.md#tests).
+3. Run the [tests](docs/DEVELOPMENT.md#tests).
 4. Open a pull request that says what was wrong or missing and what is different now. The
    tests run on it for Windows and Linux, and both have to pass.
 
@@ -41,3 +43,6 @@ For maintainers:
    package and drafts a release, with that part of the changelog as its text.
 3. Download both from the draft and try them, then publish it. Leave `ffmpeg-sources.tar` in:
    FFmpeg's licence asks for its source to be offered too.
+4. After publishing, update the README download links, version label and example
+   filenames in a documentation PR. Verify both buttons against the published
+   assets and check the GIF if the interface changed.
