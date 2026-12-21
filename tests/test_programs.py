@@ -1,5 +1,6 @@
 """Finding and updating the programs the app runs, installed and from the source."""
 
+import io
 import os
 import shutil
 import subprocess
@@ -9,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import ModuleType
 from unittest import TestCase, skipUnless
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from slidelogue import pipeline, programs, run_log, settings, transcriber
 from slidelogue.downloads import DownloadError, move_location
@@ -66,6 +67,44 @@ class FindingTests(ProgramsTestCase):
         self.assertEqual(Path(shutil.which("ffmpeg")), bundled)
         self.assertEqual(programs.own_yt_dlp(), self.downloaded)
 
+    def test_installed_app_offers_download_instead_of_using_old_yt_dlp_on_path(self) -> None:
+        self.downloaded.unlink()
+        mine = self.program(self.base / "mine")
+        os.environ["PATH"] = str(mine.parent)
+        with self.installed():
+            self.assertIn("yt-dlp", missing_dependencies(youtube=False))
+            self.assertNotIn("yt-dlp", missing_dependencies(include_downloader=False))
+            self.assertEqual(Path(shutil.which("yt-dlp")), mine)
+            self.assertIsNone(programs.own_yt_dlp())
+            self.assertFalse(programs.yt_dlp_update_due())
+
+    def test_unavailable_download_drive_does_not_break_startup(self) -> None:
+        with self.installed(), patch.object(Path, "is_file", side_effect=OSError("offline")):
+            self.assertIsNone(programs.own_yt_dlp())
+
+    def test_installed_app_uses_absolute_path_even_if_the_search_path_changes(self) -> None:
+        mine = self.program(self.base / "mine")
+        os.environ["PATH"] = str(mine.parent)
+        runner = PipelineRunner()
+        with self.installed(), patch.object(subprocess, "Popen") as start:
+            start.return_value.stdout = []
+            start.return_value.wait.return_value = 0
+            for last in ("-U", "https://example.org/lecture"):
+                runner._run_command([*pipeline._YT_DLP, last], self.fail)
+                self.assertEqual(start.call_args.args[0], [
+                    str(self.downloaded), "--ignore-config", "--no-plugin-dirs",
+                    "--encoding", "utf-8", last])
+            self.downloaded.unlink()
+            with self.assertRaisesRegex(PipelineError, "Support for links"):
+                runner._run_command([*pipeline._YT_DLP, "-U"], self.fail)
+            self.assertEqual(start.call_count, 2)
+
+    def test_an_unsupported_source_installation_has_update_advice(self) -> None:
+        hint = explain_yt_dlp_failure(["yt-dlp: error: no such option: --no-plugin-dirs"],
+                                      SignIn())
+        self.assertIn("Update", hint)
+        self.assertIn("PATH", hint)
+
     def test_from_the_source_the_users_own_come_first(self) -> None:
         mine = self.program(self.base / "mine")
         os.environ["PATH"] = str(mine.parent)
@@ -115,6 +154,39 @@ class FindingTests(ProgramsTestCase):
         self.assertIn("Deno", missing_dependencies())
         self.program(self.data / "programs", "deno")
         self.assertEqual(js_runtime(), "deno")
+
+
+class OpenMPTests(TestCase):
+    def test_installed_linux_checks_the_library_before_importing_the_engine(self) -> None:
+        with patch.multiple(sys, create=True, frozen=True, platform="linux"), \
+                patch.object(programs.ctypes, "CDLL") as load:
+            self.assertIsNone(programs.openmp_problem())
+            load.assert_called_once_with("libgomp.so.1")
+            load.side_effect = OSError("missing library")
+            with patch.object(sys, "stderr", io.StringIO()) as error:
+                self.assertEqual(programs.check(), 1)
+            for name in ("libgomp.so.1", "libgomp1", "Fedora"):
+                self.assertIn(name, error.getvalue())
+
+    def test_source_and_windows_do_not_require_system_openmp(self) -> None:
+        for frozen, platform in ((False, "linux"), (True, "win32")):
+            with patch.multiple(sys, create=True, frozen=frozen, platform=platform), \
+                    patch.object(programs.ctypes, "CDLL") as load:
+                self.assertIsNone(programs.openmp_problem())
+                load.assert_not_called()
+
+    def test_window_reports_missing_runtime_before_offering_a_model(self) -> None:
+        from slidelogue import ui
+
+        app = MagicMock(_working=False, _models=[])
+        with patch.object(ui, "openmp_problem", return_value="Install libgomp1"), \
+                patch.object(ui.messagebox, "showerror") as show:
+            ui.SlidelogueApp._report_dependencies(app)
+            app.status_var.set.assert_called_once_with("OpenMP required")
+            ui.SlidelogueApp._start(app)
+            show.assert_called_once_with("OpenMP required", "Install libgomp1", parent=app.root)
+            app._show_downloads.assert_not_called()
+            app._validated_batch.assert_not_called()
 
 
 class LibraryPathTests(TestCase):

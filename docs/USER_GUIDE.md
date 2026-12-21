@@ -368,16 +368,22 @@ for OpenAI's own `whisper` program, do not work in the app.
 
 ### Support for links
 
-yt-dlp and Deno, which fetch videos from links, are in the same window under
-**Links**. That yt-dlp looks for a newer version of itself once a day, when it is
-used. If yt-dlp is installed on the computer already, the app run from its source uses
-that one and leaves updating it to you. Slidelogue ignores external yt-dlp configuration
-files and plugin directories so they cannot change the selected sign-in settings.
+For links, the installed app needs its own copy of yt-dlp, even when another
+copy is on PATH. Select **Download…** and **Support for links** to get yt-dlp
+and Deno. Local recordings need neither. When used, the app's yt-dlp checks for
+updates at most once a day.
+
+Running from source prefers your virtual environment or PATH. Keep that copy
+up to date with [requirements.txt](../requirements.txt). Older versions may
+reject `--no-plugin-dirs`. Slidelogue isolates yt-dlp from external configuration
+and plugin directories to respect your sign-in choice.
 
 ## On Linux
 
 The app works the same on Linux, but for this:
 
+- **OpenMP.** If the app reports a missing `libgomp.so.1`, install `libgomp1` on
+  Ubuntu or Debian, or `libgomp` on Fedora, and restart Slidelogue.
 - **Folders.** Settings are in `~/.config/Slidelogue`; logs and pasted cookies are in
   `~/.local/share/Slidelogue`, where the app run from its source also keeps its
   downloads.

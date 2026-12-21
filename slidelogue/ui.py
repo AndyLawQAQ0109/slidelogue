@@ -70,7 +70,7 @@ from .pipeline import (
     scenario_for_label,
     source_id,
 )
-from .programs import hold_running_mark, packaged, use_own_programs
+from .programs import hold_running_mark, openmp_problem, packaged, use_own_programs
 from .prompts import HOW_TO_USE, PROMPTS, prompt_named
 from .run_lock import QueueLock, busy_message, take_lock
 from .run_log import RunLog, record_error
@@ -868,6 +868,10 @@ class SlidelogueApp:
     # ------------------------------------------------------------------ form
 
     def _report_dependencies(self) -> None:
+        if problem := openmp_problem():
+            self.status_var.set("OpenMP required")
+            self._append_log(problem, "error")
+            return
         missing = missing_dependencies(include_downloader=False)
         if missing:
             self._append_log(
@@ -1536,6 +1540,9 @@ class SlidelogueApp:
 
     def _start(self) -> None:
         if self._working:
+            return
+        if problem := openmp_problem():
+            messagebox.showerror("OpenMP required", problem, parent=self.root)
             return
         if not self._models:
             self._show_downloads()

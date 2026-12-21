@@ -294,7 +294,10 @@ class LinuxPackageTests(TestCase):
         script.chmod(0o755)
         asked = folder / "asked"
         program = folder / build.APP_NAME
-        program.write_text(f'#!/bin/sh\necho "$@" > "{asked}"\n', encoding="utf-8")
+        program.write_text(
+            f'#!/bin/sh\necho "$@" > "{asked}"\n'
+            'if [ "$1" = --check ] && [ -f "$HOME/missing" ]; then exit 1; fi\n',
+            encoding="utf-8")
         program.chmod(0o755)
         home = self.base / "home"
         entry = home / ".local/share/applications/slidelogue.desktop"
@@ -303,13 +306,23 @@ class LinuxPackageTests(TestCase):
             subprocess.run([str(script), *arguments], input=answer, text=True, check=True,
                            capture_output=True, env={"HOME": str(home), "PATH": "/usr/bin:/bin"})
 
+        home.mkdir()
+        missing = home / "missing"
+        missing.touch()
+        with self.assertRaises(subprocess.CalledProcessError):
+            run()
+        self.assertFalse(entry.exists())
+        missing.unlink()
         run()
+        self.assertEqual(asked.read_text(encoding="utf-8").strip(), "--check")
+        asked.unlink()
         self.assertIn(f'Exec="{program}"\n', entry.read_text(encoding="utf-8"))
         self.assertTrue((home / ".local/share/icons/hicolor/256x256/apps/slidelogue.png").is_file())
         run("--remove", answer="n\n")
         self.assertFalse(entry.exists())
         self.assertFalse(asked.exists())
         run()
+        missing.touch()  # removing the app never needs a working speech engine
         run("--remove", answer="y\n")
         self.assertTrue(asked.read_text(encoding="utf-8").startswith("--delete-data "))
 

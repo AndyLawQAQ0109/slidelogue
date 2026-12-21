@@ -8,6 +8,7 @@ updates itself. Run from the source, whatever is in its .venv or on PATH comes f
 
 from __future__ import annotations
 
+import ctypes
 import os
 import shutil
 import sys
@@ -17,7 +18,7 @@ import traceback
 from pathlib import Path
 from typing import Callable, NoReturn
 
-from .downloads import YT_DLP_UPDATED, programs_directory
+from .downloads import YT_DLP, YT_DLP_UPDATED, programs_directory
 
 CHECK_FLAG = "--check"
 RUNNING_MARK = "Slidelogue-running"
@@ -121,6 +122,14 @@ def finish_with(task: Callable[[], int]) -> NoReturn:
 def own_yt_dlp() -> Path | None:
     """The yt-dlp downloaded by the app, if that is the one in use. One installed
     by the user is theirs to update."""
+    if packaged():
+        # Use the same executable for detection, updates and downloads. An older
+        # copy on PATH may lack the options that isolate settings and plugins.
+        program = programs_directory() / YT_DLP.name
+        try:
+            return program.absolute() if program.is_file() else None
+        except OSError:
+            return None  # for example, downloads on a disconnected drive
     found = shutil.which("yt-dlp")
     if found and Path(found).parent == programs_directory():
         return Path(found)
@@ -147,9 +156,30 @@ def yt_dlp_updated() -> None:
         pass  # it is only looked for again sooner
 
 
+# Resolved at runtime on the user's system. Keep this out of PyInstaller's
+# automatic collection of libraries passed as literals to ctypes.CDLL.
+_OPENMP = "libgomp.so.1"
+
+
+def openmp_problem() -> str | None:
+    """Check the Linux package's system dependency before downloading a model."""
+    if packaged() and sys.platform == "linux":
+        try:
+            ctypes.CDLL(_OPENMP)
+        except OSError:
+            return ("Slidelogue could not load libgomp.so.1. Install the OpenMP runtime "
+                    "with your system package manager (libgomp1 on Ubuntu or Debian, "
+                    "libgomp on Fedora), then restart Slidelogue.")
+    return None
+
+
 def check() -> int:
     """Load everything the app needs, for the build to find out what is missing."""
     import subprocess
+
+    if problem := openmp_problem():
+        print(problem, file=sys.stderr, flush=True)
+        return 1
 
     import ctranslate2
     import sv_ttk  # noqa: F401

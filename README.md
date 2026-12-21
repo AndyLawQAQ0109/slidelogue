@@ -63,9 +63,12 @@ Slidelogue runs on 64-bit Windows 11, and Windows 10 version 22H2.
 2. Compare the installer’s SHA-256 with its entry in `SHA256SUMS` from the same release.
    In PowerShell, run `Get-FileHash .\Slidelogue-<version>-setup.exe` with the actual file name.
    Stop if the hashes differ. A matching checksum alone cannot verify the publisher's identity.
-3. The installer is unsigned. Windows may block it. Keep Windows security protections
-   enabled. If your system permits installation, it installs for your user account
-   without an administrator password or a separate Python installation.
+3. The installer is unsigned. If Microsoft Defender SmartScreen says “Windows
+   protected your PC”, **More info** shows the file name and publisher. Windows
+   may also offer **Run anyway**. Only proceed if you trust the source and have
+   checked the download. If Smart App Control or an administrator blocks installation,
+   keep those protections enabled. Slidelogue installs for your account without
+   administrator access or a separate Python installation.
 
 The installer is about 47 MB. The app downloads the rest when you first ask for it: a
 speech model (`turbo` is 1.6 GB), support for an NVIDIA card (0.6 GB), and the programs
@@ -92,8 +95,10 @@ or Chromium installed outside Flatpak. Other features work without a browser.
    Slidelogue/Slidelogue
    ```
 
-3. To have it in the applications menu, run `Slidelogue/install.sh`. Run it again if you
-   move the folder.
+3. To add the app to the applications menu, run `Slidelogue/install.sh`. It checks
+   the runtime before adding the launcher. If `libgomp.so.1` is missing, install
+   `libgomp1` (Ubuntu or Debian) or `libgomp` (Fedora) with your package manager
+   and retry. Run the script again if you move the folder.
 
 The downloads go into that folder too. For a newer version, unpack it over the old
 folder: your models and settings stay. To remove the app, run
@@ -167,7 +172,7 @@ On Linux, run `.venv/bin/python app.py`.
 To run the app from its source:
 
 - Python 3.10+
-- `yt-dlp`
+- `yt-dlp` at the version required by [requirements.txt](requirements.txt) or newer
 - `faster-whisper`, which runs the Whisper models without PyTorch
 - FFmpeg available on `PATH`
 - A JavaScript runtime: Deno, Node.js 22 or newer, or Bun. YouTube hides its streams behind a

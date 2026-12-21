@@ -34,7 +34,8 @@ How to [install it](https://github.com/AndyLawQAQ0109/slidelogue#install) is in 
 
 **Good to know**
 
-- The Windows installer is unsigned. Windows may block it. Keep security protections enabled.
+- The Windows installer is unsigned. See the [Windows instructions](https://github.com/AndyLawQAQ0109/slidelogue#windows) for SmartScreen messages. Keep security protections enabled.
+- For links, use **Download…** → **Support for links** in the installed app, even if yt-dlp is already on PATH.
 - Linux requires the system OpenMP runtime (`libgomp1` on Ubuntu and Debian, `libgomp` on Fedora).
 - Use links only when the site and rights holder allow downloading. Signing in does not grant download permission.
 - An NVIDIA card makes transcribing much faster, on Windows only.
