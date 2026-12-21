@@ -1,0 +1,14 @@
+# Once a month, one pull request that brings the pinned actions up to date.
+#
+# Not for pip: the exact versions in installer/requirements.txt go with the licence
+# texts in installer/licences/, so they are changed together, by hand.
+
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
