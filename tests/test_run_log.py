@@ -1,3 +1,4 @@
+import os
 import re
 import tempfile
 import unittest
@@ -119,6 +120,14 @@ class RunLogTests(unittest.TestCase):
                 self.assertNotIn(value, saved)
             self.assertIn("ERROR: no audio", saved)
             self.assertIn("Playlist: 2 videos behind [link]", saved)
+
+    @unittest.skipIf(os.name == "nt", "Windows uses the user directory permissions")
+    def test_new_logs_are_private_even_with_a_permissive_umask(self) -> None:
+        self.addCleanup(os.umask, os.umask(0o022))
+        log = RunLog(self.directory)
+        log.close()
+        for path in (log.path, record_error("example", self.directory)):
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
     def test_pruning_leaves_errors_and_unrelated_files_alone(self) -> None:
         self.directory.mkdir()

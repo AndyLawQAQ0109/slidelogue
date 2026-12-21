@@ -62,7 +62,7 @@ Slidelogue runs on 64-bit Windows 11, and Windows 10 version 22H2.
 1. Download `Slidelogue-<version>-setup.exe` from the [latest release](../../releases/latest).
 2. Compare the installer’s SHA-256 with its entry in `SHA256SUMS` from the same release.
    In PowerShell, run `Get-FileHash .\Slidelogue-<version>-setup.exe` with the actual file name.
-   Stop if the hashes differ. A matching checksum checks the file, not the publisher's identity.
+   Stop if the hashes differ. A matching checksum alone cannot verify the publisher's identity.
 3. The installer is unsigned. Windows may block it. Keep Windows security protections
    enabled. If your system permits installation, it installs for your user account
    without an administrator password or a separate Python installation.
@@ -78,8 +78,8 @@ download page. Install it over the old one: your models and settings stay.
 
 Slidelogue runs on 64-bit Linux with a desktop, from Ubuntu 22.04, Debian 12 or Fedora 36
 on. It needs the system OpenMP runtime (`libgomp1` on Ubuntu and Debian, `libgomp`
-on Fedora) and no separate Python installation. To save notes as PDF it uses Chrome, Edge or Chromium, so have one
-of them installed, other than as a Flatpak; without one you still get everything else.
+on Fedora) and no separate Python installation. PDF export requires Chrome, Edge
+or Chromium installed outside Flatpak. Other features work without a browser.
 
 1. Download `Slidelogue-<version>-linux-x86_64.tar.gz` from the
    [latest release](../../releases/latest).
@@ -214,9 +214,9 @@ installed app gets the rest from **Download…** when it is wanted: a speech mod
 support for an NVIDIA card and, for links, yt-dlp and Deno.
 
 Run on Linux, it makes `dist/Slidelogue-<version>-linux-x86_64.tar.gz` instead. Build that
-on Ubuntu 22.04 with Python 3.13, `libtk8.6`, `libgomp1` and `patchelf`. The package runs on systems as
-new as the one it was built on, and takes the licences of the libraries it ships from
-their Ubuntu packages.
+on Ubuntu 22.04 with Python 3.13, `libtk8.6`, `libgomp1` and `patchelf`. Build on the
+oldest supported system. The build collects licence texts for bundled system libraries
+from their Ubuntu packages.
 
 That FFmpeg is our own build, with few other libraries in it, and has to be in
 `build/ffmpeg` first. Take it from the latest run of the **Build installer** workflow,
