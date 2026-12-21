@@ -25,25 +25,12 @@ def settings_path() -> Path:
 
 
 def own_files_directory() -> Path:
-    """Where the app keeps its logs and pasted cookies.
-
-    Run from the source, that is the project folder, so that a checkout keeps its
-    logs and cookies with it. Installed, it must not be the program's folder: every
-    update and uninstall replaces or deletes that. Nor where downloads are kept: cookies are a
-    login, and that place can be a disk that is shared or not always there.
-    """
-    if getattr(sys, "frozen", False):
-        return _local_directory()
-    return Path(__file__).resolve().parents[1]
+    """Keep logs and pasted cookies out of checkouts and movable download folders."""
+    return _local_directory()
 
 
 def pasted_cookies_path() -> Path:
-    """Where cookies pasted into the app are kept.
-
-    A fixed location rather than one the user picks, so pasting fresh cookies
-    after the old ones expire is the whole job: nothing to re-select. In the
-    project folder, `*cookies.txt` in .gitignore keeps it out of commits.
-    """
+    """Use the same per-user location in source and installed builds."""
     return own_files_directory() / "youtube_cookies.txt"
 
 

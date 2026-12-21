@@ -390,10 +390,13 @@ def read_audio(media: Path):
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         check=False,
     )
-    if not result.stdout:
+    # FFmpeg can fail after emitting audio. Accepting that prefix would leave
+    # a transcript that later runs mistake for a completed recording.
+    if result.returncode or not result.stdout:
         said = result.stderr.decode("utf-8", "replace").strip().splitlines()
         raise TranscriberError(
-            f"No sound could be read from {media.name}"
+            (f"Could not finish reading audio from {media.name}" if result.stdout
+             else f"No sound could be read from {media.name}")
             + (f": {said[-1].strip()}" if said else ".")
         )
     return np.frombuffer(result.stdout, np.int16).astype(np.float32) / 32768.0

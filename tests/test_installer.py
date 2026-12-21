@@ -56,11 +56,17 @@ class LicenceTests(TestCase):
     def test_the_saved_licences_are_those_of_the_versions_shipped(self) -> None:
         # Another version can have other software built into it.
         pinned = (_ROOT / "installer" / "requirements.txt").read_text(encoding="utf-8")
-        versions = dict(re.findall(r"^([\w-]+)==(\S+)$", pinned, re.MULTILINE))
+        versions = dict(re.findall(r"^([\w-]+)==([^\s;]+)", pinned, re.MULTILINE))
         for file in (_ROOT / "installer" / "licences").glob("*.txt"):
             name, version = file.stem.rsplit("-", 1)
             if name != "python":
                 self.assertEqual(version, versions[name], file.name)
+
+    def test_installer_dependencies_have_wheel_hashes(self) -> None:
+        requirements = (_ROOT / "installer" / "requirements.txt").read_text(encoding="utf-8")
+        for line in requirements.replace("\\\n", "").splitlines():
+            if line and not line.startswith("#"):
+                self.assertRegex(line, r"==\S+.* --hash=sha256:[0-9a-f]{64}$")
 
     def test_the_app_has_a_licence_and_says_whose_it_is(self) -> None:
         self.assertIn("Apache License", (_ROOT / "LICENSE").read_text(encoding="utf-8"))
@@ -243,6 +249,24 @@ class LinuxPackageTests(TestCase):
         with self.owned_by(None), self.assertRaisesRegex(build.BuildError, "libmine"):
             build.system_libraries(self.contents)
 
+    def test_only_the_system_openmp_runtime_is_used(self) -> None:
+        libs = self.app / "_internal" / "ctranslate2.libs"
+        libs.mkdir()
+        engine = libs / "libctranslate2-test.so.4"
+        runtime = libs / "libgomp-test.so.1"
+        engine.touch()
+        runtime.touch()
+        link = libs.parent / runtime.name
+        link.symlink_to(runtime)
+        with patch.object(build, "run") as run:
+            build.use_system_openmp(libs)
+        run.assert_called_once_with("patchelf", "--replace-needed", runtime.name,
+                                    "libgomp.so.1", engine)
+        self.assertFalse(runtime.exists())
+        self.assertFalse(link.is_symlink())
+        self.assertTrue(engine.exists())
+        self.assertTrue(build.GPL_LIBRARIES.search(runtime.name))
+
     def test_gpl_libraries_are_never_shipped(self) -> None:
         self.assertIn("readline", build.LEFT_OUT)
         self.assertTrue(build.GPL_LIBRARIES.search("libreadline.so.8"))
@@ -270,7 +294,10 @@ class LinuxPackageTests(TestCase):
         script.chmod(0o755)
         asked = folder / "asked"
         program = folder / build.APP_NAME
-        program.write_text(f'#!/bin/sh\necho "$@" > "{asked}"\n', encoding="utf-8")
+        program.write_text(
+            f'#!/bin/sh\necho "$@" > "{asked}"\n'
+            'if [ "$1" = --check ] && [ -f "$HOME/missing" ]; then exit 1; fi\n',
+            encoding="utf-8")
         program.chmod(0o755)
         home = self.base / "home"
         entry = home / ".local/share/applications/slidelogue.desktop"
@@ -279,13 +306,23 @@ class LinuxPackageTests(TestCase):
             subprocess.run([str(script), *arguments], input=answer, text=True, check=True,
                            capture_output=True, env={"HOME": str(home), "PATH": "/usr/bin:/bin"})
 
+        home.mkdir()
+        missing = home / "missing"
+        missing.touch()
+        with self.assertRaises(subprocess.CalledProcessError):
+            run()
+        self.assertFalse(entry.exists())
+        missing.unlink()
         run()
+        self.assertEqual(asked.read_text(encoding="utf-8").strip(), "--check")
+        asked.unlink()
         self.assertIn(f'Exec="{program}"\n', entry.read_text(encoding="utf-8"))
         self.assertTrue((home / ".local/share/icons/hicolor/256x256/apps/slidelogue.png").is_file())
         run("--remove", answer="n\n")
         self.assertFalse(entry.exists())
         self.assertFalse(asked.exists())
         run()
+        missing.touch()  # removing the app never needs a working speech engine
         run("--remove", answer="y\n")
         self.assertTrue(asked.read_text(encoding="utf-8").startswith("--delete-data "))
 

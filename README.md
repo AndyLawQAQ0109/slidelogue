@@ -60,14 +60,15 @@ In the Markdown handout, a slide looks like this:
 Slidelogue runs on 64-bit Windows 11, and Windows 10 version 22H2.
 
 1. Download `Slidelogue-<version>-setup.exe` from the [latest release](../../releases/latest).
-2. Run it. It installs for you alone, so it asks for no administrator password, and it
-   needs no Python. Windows may show "Windows protected your PC" for a new app: press
-   **More info**, then **Run anyway**.
-
-   On Windows 11 with **Smart App Control** on, the installer is blocked with no way to
-   run it anyway, because it is not signed yet. The setting is in **Windows Security** >
-   **App & browser control**, but think before turning it off: many versions of Windows
-   cannot turn it on again without being reset or reinstalled.
+2. Compare the installer’s SHA-256 with its entry in `SHA256SUMS` from the same release.
+   In PowerShell, run `Get-FileHash .\Slidelogue-<version>-setup.exe` with the actual file name.
+   Stop if the hashes differ. A matching checksum alone cannot verify the publisher's identity.
+3. The installer is unsigned. If Microsoft Defender SmartScreen says “Windows
+   protected your PC”, **More info** shows the file name and publisher. Windows
+   may also offer **Run anyway**. Only proceed if you trust the source and have
+   checked the download. If Smart App Control or an administrator blocks installation,
+   keep those protections enabled. Slidelogue installs for your account without
+   administrator access or a separate Python installation.
 
 The installer is about 47 MB. The app downloads the rest when you first ask for it: a
 speech model (`turbo` is 1.6 GB), support for an NVIDIA card (0.6 GB), and the programs
@@ -79,20 +80,25 @@ download page. Install it over the old one: your models and settings stay.
 ### Linux
 
 Slidelogue runs on 64-bit Linux with a desktop, from Ubuntu 22.04, Debian 12 or Fedora 36
-on. It needs no Python. To save notes as PDF it uses Chrome, Edge or Chromium, so have one
-of them installed, other than as a Flatpak; without one you still get everything else.
+on. It needs the system OpenMP runtime (`libgomp1` on Ubuntu and Debian, `libgomp`
+on Fedora) and no separate Python installation. PDF export requires Chrome, Edge
+or Chromium installed outside Flatpak. Other features work without a browser.
 
 1. Download `Slidelogue-<version>-linux-x86_64.tar.gz` from the
    [latest release](../../releases/latest).
-2. Unpack it in your home folder, and start the app:
+2. Download `SHA256SUMS` from the same release and check the archive with
+   `sha256sum --ignore-missing --check SHA256SUMS`. Confirm it reports **OK** for the
+   Linux archive before unpacking it in your home folder and starting the app.
 
    ```sh
    tar -xzf Slidelogue-*-linux-x86_64.tar.gz
    Slidelogue/Slidelogue
    ```
 
-3. To have it in the applications menu, run `Slidelogue/install.sh`. Run it again if you
-   move the folder.
+3. To add the app to the applications menu, run `Slidelogue/install.sh`. It checks
+   the runtime before adding the launcher. If `libgomp.so.1` is missing, install
+   `libgomp1` (Ubuntu or Debian) or `libgomp` (Fedora) with your package manager
+   and retry. Run the script again if you move the folder.
 
 The downloads go into that folder too. For a newer version, unpack it over the old
 folder: your models and settings stay. To remove the app, run
@@ -144,10 +150,11 @@ And elsewhere:
 - Bilibili sometimes refuses a download (HTTP 403). The app says so; yt-dlp on its
   own is refused too.
 
-Something else wrong? Please open a [new issue](../../issues/new/choose) and attach the log
-of that run: the Activity log names its file, in `%LOCALAPPDATA%\Slidelogue\logs`. If
-the app said **Something went wrong** or "Unexpected error", attach `errors.log` from
-the same folder too. On Linux that folder is `~/.local/share/Slidelogue/logs`.
+Something else wrong? Please [open an issue](../../issues/new/choose) with the
+relevant error lines. **Review them first.** Remove private titles, links, paths,
+tokens and cookies. Never post an entire log or a sign-in file. The Activity log names
+the run log in `%LOCALAPPDATA%\Slidelogue\logs` on Windows or
+`~/.local/share/Slidelogue/logs` on Linux. Unexpected errors go to `errors.log` there.
 
 ## Run from source
 
@@ -165,7 +172,7 @@ On Linux, run `.venv/bin/python app.py`.
 To run the app from its source:
 
 - Python 3.10+
-- `yt-dlp`
+- `yt-dlp` at the version required by [requirements.txt](requirements.txt) or newer
 - `faster-whisper`, which runs the Whisper models without PyTorch
 - FFmpeg available on `PATH`
 - A JavaScript runtime: Deno, Node.js 22 or newer, or Bun. YouTube hides its streams behind a
@@ -212,9 +219,9 @@ installed app gets the rest from **Download…** when it is wanted: a speech mod
 support for an NVIDIA card and, for links, yt-dlp and Deno.
 
 Run on Linux, it makes `dist/Slidelogue-<version>-linux-x86_64.tar.gz` instead. Build that
-on Ubuntu 22.04, with Python 3.13 and Tk (`libtk8.6`): the package runs on systems as
-new as the one it was built on, and takes the licences of the libraries it ships from
-their Ubuntu packages.
+on Ubuntu 22.04 with Python 3.13, `libtk8.6`, `libgomp1` and `patchelf`. Build on the
+oldest supported system. The build collects licence texts for bundled system libraries
+from their Ubuntu packages.
 
 That FFmpeg is our own build, with few other libraries in it, and has to be in
 `build/ffmpeg` first. Take it from the latest run of the **Build installer** workflow,
@@ -229,15 +236,17 @@ For Linux, the artifact is `ffmpeg-linux`. To make it yourself, run
 `installer/ffmpeg.sh build/ffmpeg` on Ubuntu 24.04, or `installer/ffmpeg.sh build/ffmpeg
 linux` on Ubuntu 22.04 for Linux; the script names the packages it needs.
 
-The build fetches the rest, from fixed versions, into `build/` and installs nothing
-on the computer. It stops if the finished app does not load on a bare system, or would
-contain GPL libraries. The version is in `slidelogue/__init__.py`.
+The build checks pinned wheel hashes for Python 3.13 and uses the system OpenMP
+runtime on Linux. It checks for known unwanted libraries and tests that the bundled
+app loads with only system programs on PATH. The version is in `slidelogue/__init__.py`.
 
 ## Responsible use
 
-Slidelogue is for personal study. Use it with recordings that are yours or that you
-have the right to use, and follow copyright law and the terms of the sites you link
-to. It is not affiliated with YouTube or any other site.
+Start with your own recordings. Only use a link when the site and the rights holder
+allow the download and automated access. Being able to watch a recording, including
+through a subscription, does not by itself grant permission to download it. Follow
+applicable law and the site's terms, including [YouTube's terms](https://www.youtube.com/static?template=terms).
+Slidelogue is independent of these sites.
 
 ## Tests
 

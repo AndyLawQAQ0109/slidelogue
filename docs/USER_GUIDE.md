@@ -114,10 +114,11 @@ name them inline instead.
 
 The **Queue** tab lists every link with its live status (downloading with a
 percentage, transcribing, done, failed). Double-click a finished row to open its
-folder, or a failed row to read why it failed. The raw yt-dlp and Whisper output
-is under **Activity log**, and each run also keeps a copy on disk in `logs/` in
-the project folder, or `%LOCALAPPDATA%\Slidelogue` for the installed app (one file per run named by its start time, newest 50 kept,
-git-ignored), so a failure can still be read after the window is closed.
+folder, or a failed row to read why it failed. The **Activity log** shows the original
+messages. The app keeps the latest 50 run logs in `%LOCALAPPDATA%\Slidelogue\logs`
+on Windows or `~/.local/share/Slidelogue/logs` on Linux. The saved logs mask links,
+common credential headers and absolute paths. Check for private details before
+sharing an excerpt. Avoid sharing screenshots of the raw messages.
 
 **Save to** starts at the folder used last. **Add folder…** moves it to the course
 folder, so the notes end up beside the videos, unless you picked a folder yourself
@@ -125,26 +126,14 @@ or the queue already holds something.
 
 ## Videos that need signing in
 
-YouTube only serves a members-only video to an account that has joined the
-channel, so yt-dlp has to present that account's cookies.
-**[SIGN_IN.md](SIGN_IN.md) goes through it step by step.**
+Use links only when the site and the rights holder allow downloading. Signing in
+does not change those permissions. Leave **Not signed in** selected unless needed.
 
-The short version: in Chrome, signed in with the member account, open DevTools
-(F12) → **Network**, click the **`log_event?alt=json`** request (its `:authority`
-is `www.youtube.com`), and copy the value of its `cookie` request header. Then
-click **Paste cookies…** under **Videos that need signing in** and paste it. The app
-converts it to the cookies.txt format yt-dlp reads, checks that it holds a
-signed-in session, saves it as `youtube_cookies.txt` in the project folder (git-ignored; the installed
-app uses `%LOCALAPPDATA%\Slidelogue`), and
-switches **Sign in with** to that file. When the cookies expire, paste fresh ones
-the same way; nothing else needs changing.
-
-The request header is used because it is the one place Chrome shows every
-cookie, HttpOnly ones such as `LOGIN_INFO` included, without installing an
-export extension that would need permission to read every site's cookies. Pick
-a request to `www.youtube.com`: a `videoplayback` request goes to
-`googlevideo.com` and carries no sign-in, which the app reports when it is
-pasted.
+For authorized downloads, [sign-in help](SIGN_IN.md) explains how cookies are used.
+**Paste cookies…** saves `youtube_cookies.txt` in `%LOCALAPPDATA%\Slidelogue` or
+`~/.local/share/Slidelogue`, including when running from source. Earlier source builds
+may have left a copy in the checkout. Review the selected path before use. Pasting
+again uses the new location and does not remove the older copy.
 
 **Sign in with** also offers:
 
@@ -379,15 +368,22 @@ for OpenAI's own `whisper` program, do not work in the app.
 
 ### Support for links
 
-yt-dlp and Deno, which fetch videos from links, are in the same window under
-**Links**. That yt-dlp looks for a newer version of itself once a day, when it is
-used. If yt-dlp is installed on the computer already, the app run from its source uses
-that one and leaves updating it to you.
+For links, the installed app needs its own copy of yt-dlp, even when another
+copy is on PATH. Select **Download…** and **Support for links** to get yt-dlp
+and Deno. Local recordings need neither. When used, the app's yt-dlp checks for
+updates at most once a day.
+
+Running from source prefers your virtual environment or PATH. Keep that copy
+up to date with [requirements.txt](../requirements.txt). Older versions may
+reject `--no-plugin-dirs`. Slidelogue isolates yt-dlp from external configuration
+and plugin directories to respect your sign-in choice.
 
 ## On Linux
 
 The app works the same on Linux, but for this:
 
+- **OpenMP.** If the app reports a missing `libgomp.so.1`, install `libgomp1` on
+  Ubuntu or Debian, or `libgomp` on Fedora, and restart Slidelogue.
 - **Folders.** Settings are in `~/.config/Slidelogue`; logs and pasted cookies are in
   `~/.local/share/Slidelogue`, where the app run from its source also keeps its
   downloads.

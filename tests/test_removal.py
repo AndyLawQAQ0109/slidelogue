@@ -72,6 +72,7 @@ class DeleteDataTests(TestCase):
     def fill_usual(self) -> None:
         self.write(self.usual / "youtube_cookies.txt",
                    self.usual / "logs" / "2026-12-12_101500.log",
+                   self.usual / "logs" / "errors.log",
                    *(self.roaming / name for name in SETTINGS_FILES if name != "downloads.json"))
 
     def test_nothing_is_left(self) -> None:

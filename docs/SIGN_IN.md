@@ -1,9 +1,9 @@
 # Signing in to YouTube
 
-Public videos need none of this. It is for videos that only your account can see, such
-as members-only videos of a channel you have joined. To fetch them, the app needs the
-cookies of your signed-in browser, which you copy from Chrome once and paste into the
-app.
+Only use links when downloading and automated access are allowed by the site and
+the rights holder. A subscription or a signed-in session alone does not grant that
+permission. Prefer local recordings. Keep cookies private and never include them
+in an issue, a screenshot or a shared folder.
 
 Chrome and Edge cannot simply be picked under **Sign in with**: since Chrome 127 they
 encrypt their cookies on Windows so that no other program can read them. Firefox can.
@@ -56,13 +56,7 @@ above; nothing else needs changing.
 | A members-only video fails although you pasted cookies | The account has not joined that channel, or the cookies have expired. |
 | Public videos fail too | It is not the sign-in. The [user guide](USER_GUIDE.md#support-for-links) says how yt-dlp is kept up to date. |
 
-## Using the cookies with yt-dlp by hand
+## Running from source
 
-With the app's source, a script makes a cookies.txt file of a cookie saved as text:
-
-```powershell
-.venv\Scripts\python tools\cookies_from_header.py cookie_header.txt youtube_cookies.txt
-.venv\Scripts\python -m yt_dlp --cookies youtube_cookies.txt <link>
-```
-
-Delete `cookie_header.txt` afterwards.
+Use the app's per-user storage. Avoid saving raw headers in the checkout.
+If you previously saved a raw header, remove that copy when you no longer need it.

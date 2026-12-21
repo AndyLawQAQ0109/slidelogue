@@ -70,7 +70,7 @@ from .pipeline import (
     scenario_for_label,
     source_id,
 )
-from .programs import hold_running_mark, packaged, use_own_programs
+from .programs import hold_running_mark, openmp_problem, packaged, use_own_programs
 from .prompts import HOW_TO_USE, PROMPTS, prompt_named
 from .run_lock import QueueLock, busy_message, take_lock
 from .run_log import RunLog, record_error
@@ -112,9 +112,8 @@ SIGN_IN_CHOICES = (SIGN_IN_NONE, SIGN_IN_FILE, *(b.capitalize() for b in COOKIE_
 
 _SIGN_IN_HINTS = {
     SIGN_IN_NONE: (
-        "Public videos need nothing here. For YouTube videos only your account can "
-        "see, click Paste cookies… and follow the steps there. For other sites, "
-        "choose Firefox or a cookies.txt file."
+        "Only download when the site and rights holder allow it. Signing in does "
+        "not grant download permission. Keep cookies private."
     ),
     SIGN_IN_FILE: (
         "Signed in with this cookies file. When those videos start failing, "
@@ -869,6 +868,10 @@ class SlidelogueApp:
     # ------------------------------------------------------------------ form
 
     def _report_dependencies(self) -> None:
+        if problem := openmp_problem():
+            self.status_var.set("OpenMP required")
+            self._append_log(problem, "error")
+            return
         missing = missing_dependencies(include_downloader=False)
         if missing:
             self._append_log(
@@ -1538,6 +1541,9 @@ class SlidelogueApp:
     def _start(self) -> None:
         if self._working:
             return
+        if problem := openmp_problem():
+            messagebox.showerror("OpenMP required", problem, parent=self.root)
+            return
         if not self._models:
             self._show_downloads()
             return
@@ -2099,7 +2105,8 @@ def report_unexpected(root: tk.Misc, kind: type[BaseException], error: BaseExcep
     path = record_error(details)
     message = f"{kind.__name__}: {error}"
     if path is not None:
-        message += f"\n\nThe details are in {path}. Please attach that file to a bug report."
+        message += (f"\n\nThe details are in {path}. Review it for private information "
+                    "before sharing an excerpt.")
     try:
         messagebox.showerror("Something went wrong", message, parent=root)
     except tk.TclError:  # the window is already gone

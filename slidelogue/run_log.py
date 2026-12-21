@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import os
 import platform
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -13,6 +15,30 @@ from .settings import own_files_directory
 # Download progress arrives several times a second; a 40-minute video would
 # bury the lines that matter under thousands of percentages.
 _NOISE_PREFIXES = ("YT_PROGRESS:",)
+
+
+# Only redact diagnostics on disk. The queue still needs the original links and paths.
+_RUN_NAME = re.compile(r"\d{4}-\d\d-\d\d_\d{6}\.log")
+_URL = re.compile(r"(?i)\b(?:https?|file)://\S+")
+_HEADER = re.compile(r"(?i)\b(?:cookie|set-cookie|authorization|proxy-authorization)\s*[:=].*")
+# Paths in messages may contain spaces. Keep the diagnostic prefix and discard
+# the rest of that line instead of guessing where an unquoted file name ends.
+_PATH = re.compile(r"""(?i)(?:[a-z]:[\\/]|\\\\|(?<!\S)/(?=\S)|(?<=['"(=])/).*""")
+
+
+def redacted(message: str) -> str:
+    return _PATH.sub("[path]", _URL.sub("[link]", _HEADER.sub("[credentials]", message)))
+
+
+def is_run_log(path: Path) -> bool:
+    return _RUN_NAME.fullmatch(path.name) is not None
+
+
+def _open_log(path: Path, mode: str) -> TextIO:
+    def private(name: str, flags: int) -> int:
+        return os.open(name, flags, 0o600)
+
+    return open(path, mode, encoding="utf-8", buffering=1, opener=private)
 
 
 def logs_directory() -> Path:
@@ -56,9 +82,9 @@ def record_error(details: str, directory: Path | None = None,
     try:
         directory.mkdir(parents=True, exist_ok=True)
         mode = "w" if path.exists() and path.stat().st_size > _ERRORS_LIMIT else "a"
-        with path.open(mode, encoding="utf-8") as file:
+        with _open_log(path, mode) as file:
             file.write(f"--- {(now or datetime.now()):%Y-%m-%d %H:%M:%S}  {about()}\n"
-                       f"{details.rstrip()}\n\n")
+                       f"{redacted(details.rstrip())}\n\n")
     except OSError:
         return None
     return path
@@ -83,7 +109,7 @@ class RunLog:
             directory.mkdir(parents=True, exist_ok=True)
             self._prune(directory)
             path = directory / f"{stamp}.log"
-            self._file = path.open("a", encoding="utf-8", buffering=1)
+            self._file = _open_log(path, "a")
             self.path = path
         except OSError:
             self._file = None
@@ -93,7 +119,7 @@ class RunLog:
         if self._file is None or message.startswith(_NOISE_PREFIXES):
             return
         try:
-            self._file.write(f"{datetime.now():%H:%M:%S}  {message}\n")
+            self._file.write(f"{datetime.now():%H:%M:%S}  {redacted(message)}\n")
         except OSError:
             self.close()
 
@@ -106,8 +132,8 @@ class RunLog:
             self._file = None
 
     def _prune(self, directory: Path) -> None:
-        old = sorted(directory.glob("*.log"))[: -(self.KEEP - 1) or None]
-        for path in old:
+        runs = sorted(path for path in directory.glob("*.log") if is_run_log(path))
+        for path in runs[:max(0, len(runs) - self.KEEP + 1)]:
             try:
                 path.unlink()
             except OSError:

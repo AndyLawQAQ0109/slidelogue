@@ -37,6 +37,16 @@ disk. The browser may make connections of its own, under its maker's privacy pol
 Settings are in `%APPDATA%\Slidelogue`. Logs and pasted cookies are in
 `%LOCALAPPDATA%\Slidelogue`. On Linux these are `~/.config/Slidelogue` and
 `~/.local/share/Slidelogue`. Downloads are in the folder the app is installed in, unless
-you chose another for them. Logs name the videos of a run, the version of the app and your
-version of Windows or Linux, so look through one before you attach it to a bug report.
-Uninstalling offers to delete all of these, as does `install.sh --remove` on Linux.
+you chose another for them. Both source and installed builds use the same per-user folder for new
+logs and pasted cookies. Run logs keep video titles, the app version and operating
+system. Saved run and error logs mask web and file links, common credential headers
+and absolute paths. Filtering can miss private details. Check every excerpt before
+sharing it. The on-screen Activity log shows the original messages.
+
+Each output folder includes a `.url` shortcut containing the original link or file
+path. A link may grant access to a private recording. Review shortcuts and course
+pages before sharing a folder.
+
+Uninstalling offers to remove app-managed downloads, settings, pasted cookies and
+logs, as does `install.sh --remove` on Linux. This leaves recordings, output files,
+manually chosen cookie files and copies left in earlier source checkouts alone.

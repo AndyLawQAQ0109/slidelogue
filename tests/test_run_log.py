@@ -1,3 +1,4 @@
+import os
 import re
 import tempfile
 import unittest
@@ -94,8 +95,47 @@ class RunLogTests(unittest.TestCase):
         log.write("nothing happens")
         log.close()
 
-    def test_logs_live_in_the_project_folder(self) -> None:
-        self.assertEqual(logs_directory(), Path(__file__).resolve().parents[1] / "logs")
+    def test_source_logs_and_pasted_cookies_live_outside_the_checkout(self) -> None:
+        from slidelogue.settings import pasted_cookies_path
+
+        with patch.dict("os.environ", {"LOCALAPPDATA": str(self.directory)}):
+            base = self.directory / "Slidelogue"
+            self.assertEqual(logs_directory(), base / "logs")
+            self.assertEqual(pasted_cookies_path(), base / "youtube_cookies.txt")
+
+    def test_links_headers_and_paths_are_removed_from_both_logs(self) -> None:
+        message = (
+            "Playlist: 2 videos behind https://example.org/private?token=secret#part\n"
+            "Cookie: session=secret; second=secret\nAuthorization: Bearer secret\n"
+            "Saved video: C:\\Users\\Private Name\\secret.mp4\n"
+            '  File "/home/secret/reporter.py", line 1\n'
+            "file:///home/secret/video\nShare: \\\\server\\secret\\test\n"
+            "Folder: /home/secret/videos\nERROR: no audio")
+        log = RunLog(self.directory)
+        log.write(message)
+        log.close()
+        for path in (log.path, record_error(message, self.directory)):
+            saved = path.read_text(encoding="utf-8")
+            for value in ("secret", "example.org", "Private Name", "server"):
+                self.assertNotIn(value, saved)
+            self.assertIn("ERROR: no audio", saved)
+            self.assertIn("Playlist: 2 videos behind [link]", saved)
+
+    @unittest.skipIf(os.name == "nt", "Windows uses the user directory permissions")
+    def test_new_logs_are_private_even_with_a_permissive_umask(self) -> None:
+        self.addCleanup(os.umask, os.umask(0o022))
+        log = RunLog(self.directory)
+        log.close()
+        for path in (log.path, record_error("example", self.directory)):
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
+    def test_pruning_leaves_errors_and_unrelated_files_alone(self) -> None:
+        self.directory.mkdir()
+        for name in (ERRORS_FILE, "other.log"):
+            (self.directory / name).touch()
+        with patch.object(RunLog, "KEEP", 1):
+            RunLog(self.directory).close()
+        self.assertEqual(len(list(self.directory.glob("*.log"))), 3)
 
 
 class RecordErrorTests(unittest.TestCase):

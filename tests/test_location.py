@@ -234,6 +234,14 @@ class LocationTests(LocationTestCase):
         self.assertEqual(waiting, [])
         self.assertEqual(data_directory(), new)
 
+    def test_move_replaces_a_wrong_copy_of_the_right_length(self) -> None:
+        self.fill(self.first)
+        self.fill(self.other)
+        target = self.other / "programs" / downloads.DENO
+        target.write_bytes(b"XX")
+        move_location(self.other, lambda *_: None, never)
+        self.assertEqual(target.read_bytes(), b"MZ")
+
     def test_moving_takes_everything_along_and_leaves_nothing(self) -> None:
         self.fill(self.first)
         seen = []

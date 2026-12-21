@@ -19,7 +19,7 @@ body:
     id: steps
     attributes:
       label: How can it be made to happen again?
-      description: For example the link, or what kind of recording it is, and the settings you changed.
+      description: Describe the recording and settings. Only include links to public examples.
   - type: input
     id: version
     attributes:
@@ -27,7 +27,7 @@ body:
       description: >-
         It is in the name of the file you downloaded, and on Windows also under
         Settings > Apps > Installed apps. If you run it from source, give the commit.
-      placeholder: "0.1.0"
+      placeholder: "0.1.1"
     validations:
       required: true
   - type: dropdown
@@ -49,8 +49,8 @@ body:
   - type: textarea
     id: log
     attributes:
-      label: Log of that run
+      label: Relevant log excerpt (optional)
       description: |
-        Drag the file in here. The Activity log names it; it is in `%LOCALAPPDATA%\Slidelogue\logs`, or on Linux in `~/.local/share/Slidelogue/logs`. If the app said "Something went wrong" or "Unexpected error", add `errors.log` from the same folder.
+        Only paste the lines needed to explain the error. The Activity log names the file in `%LOCALAPPDATA%\Slidelogue\logs` or `~/.local/share/Slidelogue/logs`. Unexpected errors go to `errors.log`.
 
-        Logs hold the names and links of your videos and the folders they are in. Look through them first, and take out what you would rather not show.
+        Remove private titles, links, paths, cookies and tokens. Never upload entire logs or sign-in files.

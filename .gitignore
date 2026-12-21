@@ -17,8 +17,8 @@ build/
 *.key
 secrets.*
 # Exported browser cookies: each one is a signed-in YouTube session
-cookies*.txt
-*cookies.txt
+*cookie*.txt
+*.url
 
 # App output: downloaded videos and generated transcripts
 # (protects against a user pointing the save folder inside the repo)

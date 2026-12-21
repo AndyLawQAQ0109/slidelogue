@@ -280,7 +280,7 @@ class WindowLockTests(_Folder):
     def test_the_window_holds_the_lock_for_its_run_and_lets_go_after(self) -> None:
         app = self._app()
         with patch.object(ui, "missing_dependencies", return_value=[]), \
-                patch.object(ui.threading, "Thread"):
+                patch.object(ui, "RunLog"), patch.object(ui.threading, "Thread"):
             SlidelogueApp._start(app)
         self.assertTrue((self.base / LOCK_NAME).exists())
         self.assertIsNone(take_lock(self.base))  # a second run is turned away

@@ -340,6 +340,11 @@ def explain_yt_dlp_failure(lines: Iterable[str], sign_in: SignIn) -> str | None:
     does not know.
     """
     text = "\n".join(lines).lower()
+    if "--no-plugin-dirs" in text and ("no such option" in text or "unrecognized" in text):
+        if packaged():
+            return "Reinstall Support for links in Download… to get a compatible yt-dlp."
+        return ("This yt-dlp is too old for isolated downloads. Update the copy in your "
+                "virtual environment or on PATH, then restart Slidelogue.")
     if "could not copy chrome cookie database" in text:
         # Closing the browser only gets past the lock; Chrome 127+ and Edge then
         # fail on their app-bound encryption anyway, so lead with what works.
@@ -980,7 +985,8 @@ _JS_RUNTIMES = {"deno": None, "node": (22,), "bun": (1, 2, 11)}
 # Its titles and paths are read back as UTF-8. PYTHONIOENCODING, which says so to a
 # yt-dlp run by Python, is ignored by the yt-dlp.exe the app downloads: that would
 # answer in the code page of this Windows, and lose names written in any other.
-_YT_DLP = ("yt-dlp", "--encoding", "utf-8")
+# A user's yt-dlp configuration can enable cookies even when the UI says signed out.
+_YT_DLP = ("yt-dlp", "--ignore-config", "--no-plugin-dirs", "--encoding", "utf-8")
 
 
 def js_runtime() -> str | None:
@@ -1214,8 +1220,11 @@ def missing_dependencies(include_downloader: bool = True, youtube: bool = True) 
     """What has to be installed first. yt-dlp is only needed when the queue has links,
     and a JavaScript runtime only when one of them is to YouTube."""
     use_own_programs()  # another window may have moved them since
-    tools = ("yt-dlp", "ffmpeg") if include_downloader else ("ffmpeg",)
-    missing = [name for name in tools if shutil.which(name) is None]
+    missing = []
+    if include_downloader and not (own_yt_dlp() if packaged() else shutil.which("yt-dlp")):
+        missing.append("yt-dlp")
+    if not shutil.which("ffmpeg"):
+        missing.append("ffmpeg")
     if include_downloader and youtube and js_runtime() is None:
         missing.append("Deno")
     if importlib.util.find_spec("faster_whisper") is None:
@@ -2098,7 +2107,7 @@ class PipelineRunner:
         self._tried_to_update = True
         on_log("Checking for a newer yt-dlp…")
         try:
-            self._run_command(["yt-dlp", "-U"], on_log)
+            self._run_command([*_YT_DLP, "-U"], on_log)
         except PipelineCancelled:
             raise
         except PipelineError as error:
@@ -2108,6 +2117,12 @@ class PipelineRunner:
 
     def _run_command(self, command: Sequence[str], on_log: LogCallback) -> None:
         self._raise_if_cancelled()
+        if packaged() and command[0] == "yt-dlp":
+            # A second window may have moved or removed it since the UI check.
+            program = own_yt_dlp()
+            if program is None:
+                raise PipelineError("Open Download… and get Support for links before using links.")
+            command = [str(program), *command[1:]]
         creation_flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
         child_environment = os.environ.copy()
         child_environment["PYTHONIOENCODING"] = "utf-8"

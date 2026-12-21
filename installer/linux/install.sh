@@ -28,6 +28,9 @@ case ${1:-} in
         echo "hold. Move the folder elsewhere and run this again." >&2
         exit 1 ;;
     esac
+    # Catch missing runtime libraries before creating a launcher. Removal
+    # must still work on a machine where the engine cannot load.
+    "$here/Slidelogue" --check
     mkdir -p "$(dirname "$entry")" "$(dirname "$icon")"
     cp "$here/_internal/slidelogue/slidelogue.png" "$icon"
     cat > "$entry" <<EOF

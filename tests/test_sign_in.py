@@ -83,6 +83,8 @@ class SignInTests(TestCase):
         # The downloaded yt-dlp.exe ignores PYTHONIOENCODING.
         options = PipelineOptions(url=URL, filename="x", save_directory=Path("out"))
         for command in (build_title_command(URL), build_download_command(options)):
+            self.assertIn("--ignore-config", command)
+            self.assertIn("--no-plugin-dirs", command)
             self.assertEqual(command[command.index("--encoding") + 1], "utf-8")
 
     def test_commands_stay_unsigned_by_default(self) -> None:

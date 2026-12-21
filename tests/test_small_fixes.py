@@ -127,7 +127,7 @@ class OpenFolderTests(TestCase):
             app = _app_stub(Path(directory) / "new base", earlier)
 
             with patch.object(ui, "missing_dependencies", return_value=[]), \
-                    patch.object(ui.threading, "Thread"):
+                    patch.object(ui, "RunLog"), patch.object(ui.threading, "Thread"):
                 SlidelogueApp._start(app)
 
             self.assertIsNone(app._last_output)
