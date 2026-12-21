@@ -2,35 +2,43 @@
 
 **Turn lecture videos into searchable notes, slide by slide.**
 
-Each slide comes with the words spoken while it was on screen.
-Search a whole course and jump to the moment your lecturer explained a diagram.
-Whisper runs locally, with no account or API key.
+**Paste a YouTube video or playlist link**, or add recordings from your computer.
+Slidelogue pairs each slide with what the lecturer said. Search a whole course
+and jump to the moment a diagram was explained.
+
+Whisper runs locally. No account or API key is needed for local recordings.
 
 [![Download for Windows](docs/windows.svg)][windows] [![Download for Linux](docs/linux.svg)][linux]
 
 [v0.1.1 release notes][release] · [Latest release](https://github.com/AndyLawQAQ0109/slidelogue/releases/latest) · [Install](#install) · [User guide](docs/USER_GUIDE.md)
 
-**Try the sample** · [PDF handout](docs/samples/pitch.notes.pdf) · [Markdown notes](docs/samples/pitch.notes.md) · [Searchable course (ZIP)](docs/samples/sound-lab.zip?raw=true)
+**Preview the notes** · [PDF handout](docs/samples/pitch.notes.pdf) · [Markdown notes](docs/samples/pitch.notes.md)
 
 ![Dark mode demo showing a slide with its transcript, a search for “pitch” across two lectures, and how to add a folder and start the queue](docs/demo.gif)
 
-Unzip the sample course, open `Course notes.html` and search for **pitch**. The demo uses original slides,
-scripted captions and simulated queue progress. Slidelogue generated the notes.
+Watch how a search for **pitch** finds the explanation in two different lectures.
+Slidelogue generated these notes from original slides and scripted captions.
+The demo simulates queue progress.
 
 ## Your first lecture
 
 1. Open **Download…** and get the **turbo** speech model (about 1.6 GB).
-2. Choose **Add files…** for a recording or **Add folder…** for a course.
-   Turn on **Save slide images** and **Save notes as PDF**.
-3. Press **Start**. When it finishes, choose **Open folder** for the PDF,
-   Markdown, transcript and subtitles, or **Course notes** to search all lectures.
+   For online videos, also get **Support for links**.
+2. Add your lectures in the **Videos** box.
+   - **YouTube and other sites** · Paste one video or playlist URL per line.
+     For one lecture, use `https://www.youtube.com/watch?v=VIDEO_ID`.
+     For the whole playlist, use `https://www.youtube.com/playlist?list=PLAYLIST_ID`.
+   - **Local recordings** · Choose **Add files…** or **Add folder…**.
+3. Turn on **Save slide images** and **Save notes as PDF**, then press **Start**.
+4. Choose **Open folder** for the PDF, Markdown, transcript and subtitles,
+   or **Course notes** to search across lectures.
 
 Your recordings and transcripts stay local. The app checks GitHub for updates at startup.
 [What connects to the internet?](docs/PRIVACY.md)
 
-For links and playlists, get **Support for links** from **Download…**.
-Only use links when the site and rights holder allow downloading and automated access.
-[Responsible use](docs/USER_GUIDE.md#responsible-use) · [Signing in](docs/SIGN_IN.md)
+Links also work with Bilibili, Vimeo and other sites supported by yt-dlp.
+Use links only when the site and rights holder allow downloading and automated access.
+[Videos and playlists](docs/USER_GUIDE.md#queueing-several-videos) · [Responsible use](docs/USER_GUIDE.md#responsible-use) · [Signing in](docs/SIGN_IN.md)
 
 ## Install
 
