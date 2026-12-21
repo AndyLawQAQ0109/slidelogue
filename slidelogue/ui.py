@@ -13,7 +13,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import Callable
 
-from . import APP_NAME
+from . import APP_NAME, __version__
 from .course_site import site_path
 from .downloads import (
     GPU_PACKAGE,
@@ -70,7 +70,13 @@ from .pipeline import (
     scenario_for_label,
     source_id,
 )
-from .programs import hold_running_mark, openmp_problem, packaged, use_own_programs
+from .programs import (
+    hold_running_mark,
+    open_installer,
+    openmp_problem,
+    packaged,
+    use_own_programs,
+)
 from .prompts import HOW_TO_USE, PROMPTS, prompt_named
 from .run_lock import QueueLock, busy_message, take_lock
 from .run_log import RunLog, record_error
@@ -89,7 +95,13 @@ from .settings import (
     secure_pasted_cookies,
     write_private,
 )
-from .updates import DOWNLOAD_PAGE, newer_version
+from .updates import (
+    DOWNLOAD_PAGE,
+    INSTALLER_OFFERED,
+    download_installer,
+    downloads_folder,
+    newer_version,
+)
 
 try:
     import sv_ttk
@@ -595,7 +607,7 @@ class SlidelogueApp:
             style="Subtitle.TLabel",
         ).grid(row=1, column=0, columnspan=3, sticky="w", pady=(2, 0))
         # Shown only once there is a newer version.
-        self.update_button = ttk.Button(header, command=self._open_download_page)
+        self.update_button = ttk.Button(header)
         ttk.Checkbutton(
             header,
             text="Dark mode",
@@ -856,7 +868,10 @@ class SlidelogueApp:
         threading.Thread(target=ask, daemon=True).start()
 
     def _show_update(self, version: str) -> None:
-        self.update_button.configure(text=f"Version {version} is available")
+        self.update_button.configure(
+            text=f"Version {version} is available",
+            command=(lambda: self._show_new_version(version)) if INSTALLER_OFFERED
+            else self._open_download_page)
         self.update_button.grid(row=0, column=1, sticky="ne", padx=(0, 16))
 
     def _open_download_page(self) -> None:
@@ -864,6 +879,117 @@ class SlidelogueApp:
             messagebox.showinfo(
                 "Could not open the browser",
                 f"The new version is at:\n\n{DOWNLOAD_PAGE}", parent=self.root)
+
+    def _show_new_version(self, version: str) -> None:
+        """Download the installer of a newer version, and open it once the user says so."""
+        folder = downloads_folder()
+        dialog = tk.Toplevel(self.root)
+        dialog.title("New version")
+        dialog.transient(self.root)
+        dialog.resizable(False, False)
+        body = ttk.Frame(dialog, padding=(22, 18, 22, 18))
+        body.grid(sticky="nsew")
+        ttk.Label(body, text=f"{APP_NAME} {version} is available", style="Section.TLabel").grid(
+            row=0, column=0, sticky="w")
+        ttk.Label(
+            body,
+            text=f"You have {__version__}. Download gets the installer from GitHub, saves it in "
+            f"{folder} and checks it against the checksum of the release. Your models and "
+            "settings stay.",
+            style="Hint.TLabel", wraplength=460, justify="left",
+        ).grid(row=1, column=0, sticky="w", pady=(2, 0))
+        # Two lines from the start, so that the buttons stay where they are.
+        status = ttk.Label(body, text="\n", style="Hint.TLabel", wraplength=460, justify="left")
+        status.grid(row=2, column=0, sticky="w", pady=(16, 0))
+        bar = ttk.Progressbar(body, maximum=100, length=460)
+        bar.grid(row=3, column=0, sticky="ew", pady=(6, 0))
+
+        stop = threading.Event()
+        messages: queue.Queue[tuple[str, object]] = queue.Queue()
+
+        def work() -> None:
+            try:
+                messages.put(("ready", download_installer(
+                    version, folder,
+                    lambda done, total: messages.put(("progress", (done, total))), stop.is_set)))
+            except DownloadCancelled:
+                messages.put(("failed", "Stopped. It carries on from here next time."))
+            except DownloadError as error:
+                messages.put(("failed", str(error)))
+            except Exception as error:  # noqa: BLE001 - or the dialog would wait forever
+                messages.put(("failed", unexpected(error)))
+
+        def download() -> None:
+            stop.clear()
+            act_button.configure(state="disabled")
+            close_button.configure(text="Stop")
+            status.configure(text="Starting…")
+            threading.Thread(target=work, daemon=True).start()
+            follow()
+
+        def follow() -> None:
+            """Show what the download thread reports; only this thread may touch Tk."""
+            ended = False
+            try:
+                while True:
+                    kind, payload = messages.get_nowait()
+                    if kind == "progress":
+                        done, total = payload  # type: ignore[misc]
+                        bar.configure(value=done / total * 100)
+                        status.configure(text=f"{done / 1e6:.0f} of {total / 1e6:.0f} MB")
+                        continue
+                    ended = True
+                    close_button.configure(text="Close", state="normal")
+                    act_button.configure(state="normal")
+                    if kind == "ready":
+                        self._append_log(f"Downloaded: {payload}")
+                        status.configure(
+                            text=f"Downloaded and checked. Install closes {APP_NAME} and opens "
+                            "the installer. Windows may ask about it first.")
+                        act_button.configure(
+                            text="Install", command=lambda: install(payload))  # type: ignore
+                    else:
+                        bar.configure(value=0)
+                        status.configure(text=str(payload))
+            except queue.Empty:
+                pass
+            if not ended and dialog.winfo_exists():
+                dialog.after(self.POLL_INTERVAL_MS, follow)
+
+        def install(installer: Path) -> None:
+            if self._working:
+                status.configure(text="The queue is still running. Press Install when it has "
+                                      f"ended, or open {installer.name} yourself later.")
+                return
+            try:
+                opened = open_installer(installer)
+            except OSError as error:
+                status.configure(text=f"Could not open {installer}: {error.strerror or error}")
+                return
+            if opened:
+                self._on_close()
+
+        def close() -> None:
+            if str(close_button.cget("text")) == "Stop":
+                stop.set()
+                close_button.configure(state="disabled")
+                status.configure(text="Stopping…")
+            else:
+                dialog.destroy()
+
+        buttons = ttk.Frame(body)
+        buttons.grid(row=4, column=0, sticky="ew", pady=(14, 0))
+        buttons.columnconfigure(0, weight=1)
+        ttk.Button(buttons, text="What is new", command=self._open_download_page).grid(
+            row=0, column=0, sticky="w")
+        close_button = ttk.Button(buttons, text="Close", command=close)
+        close_button.grid(row=0, column=1)
+        act_button = ttk.Button(
+            buttons, text="Download", style="Accent.TButton", command=download)
+        act_button.grid(row=0, column=2, padx=(8, 0))
+        dialog.protocol("WM_DELETE_WINDOW", close)
+        self._show_dialog(dialog, act_button)
+        dialog.bind("<Escape>", lambda _event: close())
 
     # ------------------------------------------------------------------ form
 

@@ -401,9 +401,16 @@ The app works the same on Linux, but for this:
 
 At each start, the installed app asks GitHub for the number of the latest release. If
 it is newer, a button such as **Version 0.2.0 is available** appears at the top of the
-window and opens the download page. Nothing is downloaded or installed by itself, and
-without an answer, offline for example, nothing is said. Run from its source, the app
-does not ask. [PRIVACY.md](PRIVACY.md) lists everything the app uses the internet for.
+window. Nothing is downloaded or installed by itself, and without an answer, offline for
+example, nothing is said. Run from its source, the app does not ask.
+[PRIVACY.md](PRIVACY.md) lists everything the app uses the internet for.
+
+- **On Windows** the button opens a window. **Download** saves the installer in your
+  Downloads folder and checks it against the release's `SHA256SUMS`; one that does not
+  match is deleted. **Install** then closes the app and opens the installer, which works
+  as it did the first time, so Windows may warn about it again. A matching checksum shows
+  that the file arrived as it was released, not who released it.
+- **On Linux** the button opens the download page. Unpack the new version over the old one.
 
 Installing a newer version over the old one keeps models, settings, cookies and logs.
 Uninstalling asks whether to delete those too, in every folder you have used for

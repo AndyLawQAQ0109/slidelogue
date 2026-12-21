@@ -1,16 +1,21 @@
-"""The notice that there is a newer version, without ever asking GitHub."""
+"""The notice that there is a newer version, and its installer, without ever asking GitHub."""
 
+import hashlib
 import io
 import json
+import os
 import time
 import tkinter as tk
 import urllib.error
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase, skipUnless
 from unittest.mock import patch
 
+from test_downloads import CONTENT, DownloadTestCase, _Server, never
 from test_prompts import _tk_available
-from slidelogue import ui, updates
+from slidelogue import programs, ui, updates
+from slidelogue.downloads import DownloadCancelled, DownloadError
 
 
 class NewerVersionTests(TestCase):
@@ -60,6 +65,122 @@ class NewerVersionTests(TestCase):
             "User-agent": "Slidelogue", "Accept": "application/vnd.github+json"})
 
 
+class InstallerTests(DownloadTestCase):
+    NAME = "Slidelogue-0.9.2-setup.exe"
+
+    def setUp(self) -> None:
+        super().setUp()
+        release = patch.object(updates, "_RELEASE", self.address)
+        release.start()
+        self.addCleanup(release.stop)
+        self.publish(f"{hashlib.sha256(CONTENT).hexdigest()}  {self.NAME}\n")
+
+    def publish(self, sums: str) -> None:
+        _Server.files = {"/v0.9.2/SHA256SUMS": sums.encode(), f"/v0.9.2/{self.NAME}": CONTENT}
+
+    def download(self, cancelled=never) -> Path:
+        return updates.download_installer("0.9.2", self.base, lambda *_: None, cancelled)
+
+    def assert_nothing_kept(self) -> None:
+        self.assertEqual(list(self.base.iterdir()), [])
+
+    def test_the_installer_is_saved_once_it_is_checked(self) -> None:
+        installer = self.download()
+        self.assertEqual(installer, self.base / self.NAME)
+        self.assertEqual(installer.read_bytes(), CONTENT)
+
+    def test_one_that_does_not_match_its_checksum_is_not_kept(self) -> None:
+        self.publish(f"{'0' * 64}  {self.NAME}\n")
+        with self.assertRaises(DownloadError):
+            self.download()
+        self.assert_nothing_kept()
+
+    def test_without_a_checksum_for_it_nothing_is_downloaded(self) -> None:
+        right = hashlib.sha256(CONTENT).hexdigest()
+        for sums in ("", "<html>Sign in to this Wi-Fi", f"{right}  Other-{self.NAME}",
+                     f"{right}  {self.NAME}.old", f"{right[:-1]}  {self.NAME}", self.NAME):
+            with self.subTest(sums=sums):
+                self.publish(sums)
+                with self.assertRaisesRegex(DownloadError, "can be checked"):
+                    self.download()
+                self.assert_nothing_kept()
+
+    def test_a_release_without_an_installer_is_an_error_to_show(self) -> None:
+        _Server.files = {}
+        with self.assertRaisesRegex(DownloadError, "0.9.2"):
+            self.download()
+        self.assert_nothing_kept()
+
+    def test_it_can_be_stopped(self) -> None:
+        with self.assertRaises(DownloadCancelled):
+            self.download(cancelled=lambda: True)
+
+    @skipUnless(os.name == "nt", "only Windows marks files from the internet")
+    def test_windows_is_told_that_it_is_from_the_internet(self) -> None:
+        with open(f"{self.download()}:Zone.Identifier", encoding="ascii") as mark:
+            self.assertIn("ZoneId=3", mark.read())
+
+    def test_the_downloads_folder_is_there(self) -> None:
+        self.assertTrue(updates.downloads_folder().is_dir())
+
+
+class OpenInstallerTests(TestCase):
+    def open(self, **result: object) -> bool:
+        def start(_path: Path) -> None:
+            self.reset = os.environ.get("PYINSTALLER_RESET_ENVIRONMENT")
+            if error := result.get("error"):
+                raise error  # type: ignore[misc]
+
+        with patch.object(programs.os, "startfile", start, create=True), \
+                patch.object(programs, "hold_running_mark") as self.held:
+            try:
+                return programs.open_installer(Path("setup.exe"))
+            finally:
+                self.assertNotIn("PYINSTALLER_RESET_ENVIRONMENT", os.environ)
+
+    def failed(self, winerror: int) -> OSError:
+        error = OSError("no")
+        error.winerror = winerror  # type: ignore[attr-defined]
+        return error
+
+    def test_the_new_version_starts_afresh(self) -> None:
+        self.assertTrue(self.open())
+        self.assertEqual(self.reset, "1")
+        self.held.assert_not_called()
+
+    def test_no_to_windows_leaves_the_app_open(self) -> None:
+        self.assertFalse(self.open(error=self.failed(1223)))
+        self.held.assert_called_once_with()
+
+    def test_one_that_cannot_be_started_is_an_error(self) -> None:
+        with self.assertRaises(OSError):
+            self.open(error=self.failed(5))
+        self.held.assert_called_once_with()
+
+    @skipUnless(os.name == "nt", "only Windows has the mark")
+    def test_the_installer_no_longer_sees_the_app_running(self) -> None:
+        import ctypes
+
+        def seen() -> bool:
+            handle = ctypes.windll.kernel32.OpenMutexW(0x00100000, False, name)
+            if handle:
+                ctypes.windll.kernel32.CloseHandle(handle)
+            return bool(handle)
+
+        name = f"Slidelogue-test-{os.getpid()}"
+        with patch.object(programs, "packaged", return_value=True), \
+                patch.object(programs, "RUNNING_MARK", name), \
+                patch.object(programs, "_running_mark", None):
+            programs.hold_running_mark()
+            self.assertTrue(seen())
+            with patch.object(programs.os, "startfile", side_effect=self.failed(1223)):
+                self.assertFalse(programs.open_installer(Path("setup.exe")))
+            self.assertTrue(seen())  # the app stays, so it is held again
+            with patch.object(programs.os, "startfile") as start:
+                start.side_effect = lambda _path: self.assertFalse(seen())
+                self.assertTrue(programs.open_installer(Path("setup.exe")))
+
+
 @skipUnless(_tk_available(), "needs a display for Tk")
 class NoticeTests(TestCase):
     def setUp(self) -> None:
@@ -70,16 +191,23 @@ class NoticeTests(TestCase):
         home.start()
         self.addCleanup(home.stop)
         self.root = tk.Tk()
-        self.addCleanup(self.root.destroy)
-        self.addCleanup(self.cancel_timers)
+        self.addCleanup(self.destroy)
         self.app = ui.SlidelogueApp(self.root)
+
+    def destroy(self) -> None:
+        try:
+            self.cancel_timers()
+            self.root.destroy()
+        except tk.TclError:
+            pass  # the app closed it, for the installer
 
     def cancel_timers(self) -> None:
         for timer in self.root.tk.splitlist(self.root.tk.call("after", "info")):
             self.root.tk.call("after", "cancel", timer)
 
-    def look(self, answer: str | None) -> None:
-        with patch.object(ui, "newer_version", return_value=answer) as asked:
+    def look(self, answer: str | None, installer: bool = False) -> None:
+        with patch.object(ui, "INSTALLER_OFFERED", installer), \
+                patch.object(ui, "newer_version", return_value=answer) as asked:
             self.app.look_for_update()
             until = time.monotonic() + 5
             while not asked.called or (answer and not self.app.update_button.winfo_manager()):
@@ -101,6 +229,84 @@ class NoticeTests(TestCase):
                 patch.object(ui.messagebox, "showinfo") as told:
             self.app.update_button.invoke()
         self.assertIn(updates.DOWNLOAD_PAGE, told.call_args.args[1])
+
+    def open(self) -> tk.Toplevel:
+        self.look("0.9.2", installer=True)
+        self.app.update_button.invoke()
+        dialog, = (w for w in self.root.winfo_children() if isinstance(w, tk.Toplevel))
+        dialog.grab_release()
+        return dialog
+
+    def widgets(self, parent: tk.Misc, kind: type) -> list:
+        found = [child for child in parent.winfo_children() if isinstance(child, kind)]
+        for child in parent.winfo_children():
+            found += self.widgets(child, kind)
+        return found
+
+    def press(self, dialog: tk.Toplevel, text: str) -> None:
+        button, = (b for b in self.widgets(dialog, ui.ttk.Button) if b.cget("text") == text)
+        button.invoke()
+
+    def wait_for_text(self, dialog: tk.Toplevel, text: str) -> None:
+        until = time.monotonic() + 5
+        while not any(text in str(label.cget("text"))
+                      for label in self.widgets(dialog, ui.ttk.Label)):
+            self.assertLess(time.monotonic(), until, f"never said {text!r}")
+            self.root.update()
+            time.sleep(0.01)
+
+    def downloaded(self) -> tk.Toplevel:
+        dialog = self.open()
+        with patch.object(ui, "download_installer", return_value=Path("new-setup.exe")) as fetched:
+            self.press(dialog, "Download")
+            self.wait_for_text(dialog, "Downloaded and checked")
+        self.assertEqual(fetched.call_args.args[0], "0.9.2")
+        return dialog
+
+    def test_on_windows_nothing_is_downloaded_before_the_user_says_so(self) -> None:
+        with patch.object(ui, "download_installer") as fetched, \
+                patch.object(ui.webbrowser, "open") as opened:
+            dialog = self.open()
+            self.root.update()
+            self.press(dialog, "Close")
+        fetched.assert_not_called()
+        opened.assert_not_called()
+
+    def test_install_opens_the_installer_and_closes_the_app(self) -> None:
+        dialog = self.downloaded()
+        with patch.object(ui, "open_installer", return_value=True) as opened, \
+                patch.object(self.app, "_on_close") as closed:
+            opened.side_effect = lambda _path: closed.assert_not_called() or True
+            self.press(dialog, "Install")
+        opened.assert_called_once_with(Path("new-setup.exe"))
+        closed.assert_called_once_with()
+
+    def test_the_app_stays_if_the_installer_does_not_open(self) -> None:
+        dialog = self.downloaded()
+        for result in ({"return_value": False}, {"side_effect": OSError("blocked")}):
+            with self.subTest(result=result), patch.object(ui, "open_installer", **result), \
+                    patch.object(self.app, "_on_close") as closed:
+                self.press(dialog, "Install")
+                closed.assert_not_called()
+        self.wait_for_text(dialog, "blocked")
+
+    def test_a_running_queue_is_not_cut_off(self) -> None:
+        dialog = self.downloaded()
+        self.app._working = True
+        with patch.object(ui, "open_installer") as opened:
+            self.press(dialog, "Install")
+        opened.assert_not_called()
+        self.wait_for_text(dialog, "still running")
+        self.app._working = False
+
+    def test_a_download_that_fails_can_be_tried_again(self) -> None:
+        dialog = self.open()
+        with patch.object(ui, "download_installer", side_effect=DownloadError("no network")):
+            self.press(dialog, "Download")
+            self.wait_for_text(dialog, "no network")
+        with patch.object(ui, "download_installer", return_value=Path("new-setup.exe")):
+            self.press(dialog, "Download")
+            self.wait_for_text(dialog, "Downloaded and checked")
 
     def test_nothing_is_shown_without_one(self) -> None:
         self.assertFalse(self.app.update_button.winfo_manager())
