@@ -3,7 +3,7 @@
 # locally; before that the ffmpeg in each, on Linux.
 #
 # Runs on a pull request that touches the build, by hand (Actions tab), and on a
-# version tag such as v0.1.0, which also drafts a GitHub Release with the
+# version tag such as v0.1.1, which also drafts a GitHub Release with the
 # installer and the Linux package, and what CHANGELOG.md says of that version: try
 # them, then publish it by hand.
 
@@ -138,10 +138,10 @@ jobs:
 
       # Tk and the two X libraries it needs that the app ships, whose packages build.py
       # reads the licences of.
-      - name: Install Tk
+      - name: Install Tk and the system OpenMP runtime and patch tool
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends libtk8.6 libxft2 libxss1
+          sudo apt-get install --yes --no-install-recommends libtk8.6 libxft2 libxss1 libgomp1 patchelf
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -192,8 +192,13 @@ jobs:
             /^## / { wanted = ($0 == heading); next }
             wanted' CHANGELOG.md > notes.md
           grep --quiet '[^[:space:]]' notes.md
+      - name: Checksum the three downloads
+        run: |
+          sha256sum "Slidelogue-${GITHUB_REF_NAME#v}-setup.exe" \
+            "Slidelogue-${GITHUB_REF_NAME#v}-linux-x86_64.tar.gz" ffmpeg-sources.tar > SHA256SUMS
+          sha256sum --check SHA256SUMS
       - name: Draft the release
         env:
           GH_TOKEN: ${{ github.token }}
         # The ffmpeg in both is made from the same sources, by the same recipe.
-        run: gh release create --draft "$GITHUB_REF_NAME" *-setup.exe *-linux-x86_64.tar.gz ffmpeg-sources.tar --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file notes.md
+        run: gh release create --draft "$GITHUB_REF_NAME" *-setup.exe *-linux-x86_64.tar.gz ffmpeg-sources.tar SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file notes.md

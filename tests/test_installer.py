@@ -56,11 +56,17 @@ class LicenceTests(TestCase):
     def test_the_saved_licences_are_those_of_the_versions_shipped(self) -> None:
         # Another version can have other software built into it.
         pinned = (_ROOT / "installer" / "requirements.txt").read_text(encoding="utf-8")
-        versions = dict(re.findall(r"^([\w-]+)==(\S+)$", pinned, re.MULTILINE))
+        versions = dict(re.findall(r"^([\w-]+)==([^\s;]+)", pinned, re.MULTILINE))
         for file in (_ROOT / "installer" / "licences").glob("*.txt"):
             name, version = file.stem.rsplit("-", 1)
             if name != "python":
                 self.assertEqual(version, versions[name], file.name)
+
+    def test_installer_dependencies_have_wheel_hashes(self) -> None:
+        requirements = (_ROOT / "installer" / "requirements.txt").read_text(encoding="utf-8")
+        for line in requirements.replace("\\\n", "").splitlines():
+            if line and not line.startswith("#"):
+                self.assertRegex(line, r"==\S+.* --hash=sha256:[0-9a-f]{64}$")
 
     def test_the_app_has_a_licence_and_says_whose_it_is(self) -> None:
         self.assertIn("Apache License", (_ROOT / "LICENSE").read_text(encoding="utf-8"))
@@ -242,6 +248,24 @@ class LinuxPackageTests(TestCase):
         self.collected("/usr/local/lib/libmine.so.1")
         with self.owned_by(None), self.assertRaisesRegex(build.BuildError, "libmine"):
             build.system_libraries(self.contents)
+
+    def test_only_the_system_openmp_runtime_is_used(self) -> None:
+        libs = self.app / "_internal" / "ctranslate2.libs"
+        libs.mkdir()
+        engine = libs / "libctranslate2-test.so.4"
+        runtime = libs / "libgomp-test.so.1"
+        engine.touch()
+        runtime.touch()
+        link = libs.parent / runtime.name
+        link.symlink_to(runtime)
+        with patch.object(build, "run") as run:
+            build.use_system_openmp(libs)
+        run.assert_called_once_with("patchelf", "--replace-needed", runtime.name,
+                                    "libgomp.so.1", engine)
+        self.assertFalse(runtime.exists())
+        self.assertFalse(link.is_symlink())
+        self.assertTrue(engine.exists())
+        self.assertTrue(build.GPL_LIBRARIES.search(runtime.name))
 
     def test_gpl_libraries_are_never_shipped(self) -> None:
         self.assertIn("readline", build.LEFT_OUT)

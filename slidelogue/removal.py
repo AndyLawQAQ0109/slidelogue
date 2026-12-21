@@ -7,12 +7,11 @@ the app knows where the downloads are, and what they are called.
 from __future__ import annotations
 
 import os
-import re
 from collections.abc import Sequence
 from pathlib import Path
 
 from .downloads import downloads_in, remove_empty_folders
-from .run_log import logs_directory
+from .run_log import ERRORS_FILE, is_run_log, logs_directory
 from .settings import (
     MARKER,
     download_places,
@@ -26,7 +25,6 @@ DELETE_FLAG = "--delete-data"
 LOCATION_FILE = "downloads.json"
 SETTINGS_FILES = ("settings.json", "app.json", "presenter_folders.json",
                   "slides_folders.json", LOCATION_FILE)
-_LOG_NAME = re.compile(r"\d{4}-\d\d-\d\d_\d{6}.*\.log")
 
 
 def delete_data() -> list[Path]:
@@ -65,7 +63,7 @@ def delete_data() -> list[Path]:
     left += _delete(pasted_cookies_path().parent, [pasted_cookies_path()])
     if logs.is_dir():
         left += _delete(
-            logs, [file for file in logs.iterdir() if _LOG_NAME.fullmatch(file.name)])
+            logs, [file for file in logs.iterdir() if is_run_log(file) or file.name == ERRORS_FILE])
     left += _delete(settings, [settings / name for name in SETTINGS_FILES if name != keep])
     # Once more, for the folder that held the logs.
     for place in places:

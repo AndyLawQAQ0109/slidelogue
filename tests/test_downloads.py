@@ -106,6 +106,27 @@ class FetchTests(DownloadTestCase):
         self.assertEqual((self.base / "f").read_bytes(), CONTENT)
         self.assertEqual(_Server.ranges, ["bytes=0-", "bytes=3000-"])
 
+    def test_a_valid_cache_hit_needs_no_network(self) -> None:
+        target = self.base / "f"
+        target.write_bytes(CONTENT)
+        fetch(self.remote(), target, lambda *_: None, never)
+        self.assertEqual(_Server.ranges, [])
+
+    def test_same_length_corrupt_cache_is_replaced_from_verified_download(self) -> None:
+        target = self.base / "f"
+        target.write_bytes(b"x" * len(CONTENT))
+        fetch(self.remote(), target, lambda *_: None, never)
+        self.assertEqual(target.read_bytes(), CONTENT)
+        self.assertEqual(_Server.ranges, ["bytes=0-"])
+
+    def test_stopping_verification_preserves_the_cache(self) -> None:
+        target = self.base / "f"
+        target.write_bytes(CONTENT)
+        with self.assertRaises(DownloadCancelled):
+            fetch(self.remote(), target, lambda *_: None, lambda: True)
+        self.assertEqual(target.read_bytes(), CONTENT)
+        self.assertEqual(_Server.ranges, [])
+
     def test_a_dropped_connection_is_picked_up_by_itself(self) -> None:
         _Server.drop_after = [2500, 1000]
         fetch(self.remote(), self.base / "f", lambda *_: None, never)

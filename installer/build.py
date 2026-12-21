@@ -12,7 +12,7 @@ Nothing is installed on this computer. On Linux the libraries it ships from the 
 are taken from Debian or Ubuntu packages, whose licences it reads.
 
 It fails rather than ship something wrong: the finished app has to load all its
-parts with nothing else on PATH, and must not contain GPL libraries.
+parts with only system programs on PATH, and reject known unwanted libraries.
 """
 
 from __future__ import annotations
@@ -74,7 +74,7 @@ CPP_RUNTIME = ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")
 # Parts of Windows 10 and later, which PyInstaller copies from this computer.
 PARTS_OF_WINDOWS = re.compile(r"ucrtbase\.dll|api-ms-win-.*\.dll", re.IGNORECASE)
 # Never to be shipped, whichever package they come with.
-GPL_LIBRARIES = re.compile(r"x264|x265|xvid|postproc|rubberband|readline", re.IGNORECASE)
+GPL_LIBRARIES = re.compile(r"x264|x265|xvid|postproc|rubberband|readline|libgomp", re.IGNORECASE)
 # On Linux, what every desktop system has and the app must take from it, to fit the
 # rest of it: the X server, fonts and the C++ runtime. As AppImage leaves them out.
 SYSTEMS_OWN = re.compile(
@@ -119,7 +119,8 @@ def build_python() -> Path:
     if not stamp.is_file():
         venv.create(BUILD / "venv", clear=True, with_pip=True)
         run(python, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
-            "--no-deps", "--only-binary", ":all:", "-r", ROOT / "installer" / "requirements.txt")
+            "--no-deps", "--only-binary", ":all:", "--require-hashes",
+            "-r", ROOT / "installer" / "requirements.txt")
         run(python, "-m", "pip", "check")  # whether one is missing from the list
         stamp.touch()
     return python
@@ -170,6 +171,7 @@ def build_app(python: Path) -> Path:
         use_pinned_libraries(contents)
     else:
         leave_to_the_system(contents)
+        use_system_openmp(APP / "_internal" / "ctranslate2.libs")
     for name in ("LICENSE", "NOTICE"):
         shutil.copy2(ROOT / name, APP / f"{name}.txt")
     return APP
@@ -199,6 +201,23 @@ def leave_to_the_system(contents: Path) -> None:
     for name, source, kind in ast.literal_eval(contents.read_text(encoding="utf-8"))[0]:
         if kind == "BINARY" and SYSTEMS_OWN.fullmatch(name) and not _ours(Path(source)):
             (APP / "_internal" / name).unlink()
+
+
+def use_system_openmp(libraries: Path) -> None:
+    """Use Linux's OpenMP runtime instead of redistributing the wheel's private copy.
+
+    Change only the packaged CTranslate2 library. PyInstaller also creates a
+    top-level link to the runtime. check_app checks for leftovers and imports
+    CTranslate2 in a fresh process, so an unresolved dependency fails the build.
+    """
+    engines = list(libraries.glob("libctranslate2-*.so*"))
+    runtimes = list(libraries.glob("libgomp-*.so*"))
+    if len(engines) != 1 or len(runtimes) != 1 or engines[0].is_symlink():
+        raise BuildError("Unexpected CTranslate2 libraries. Review the Linux wheel.")
+    runtime = runtimes[0]
+    run("patchelf", "--replace-needed", runtime.name, "libgomp.so.1", engines[0])
+    (libraries.parent / runtime.name).unlink(missing_ok=True)
+    runtime.unlink()
 
 
 def _ours(source: Path) -> bool:
@@ -332,6 +351,10 @@ def write_licences(python: Path, ffmpeg_licence: str) -> Path:
                 f"{name} {version} ({licence}) comes without the text of its licence. "
                 f"Save that, from {home}, as {ours}. "
                 "For tokenizers, installer/rust_licences.py does it.")
+        if name.lower() == "tqdm":
+            texts.append(f"Unmodified tqdm {version} source (MPL-2.0 and MIT) available at\n"
+                         f"https://pypi.org/project/tqdm/{version}/#files\n"
+                         f"Download the source distribution tqdm-{version}.tar.gz.")
         add(f"{name} {version}" + (f" ({licence})" if licence else ""), "\n\n".join(texts))
     base = Path(sys.base_prefix)
     python_licence = next(

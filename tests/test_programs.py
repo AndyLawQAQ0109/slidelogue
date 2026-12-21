@@ -189,7 +189,8 @@ class UpdateTests(ProgramsTestCase):
         return commands
 
     def test_it_is_updated_before_use_once_a_day(self) -> None:
-        update, download = ["yt-dlp", "-U"], ["yt-dlp", "link"]
+        update = ["yt-dlp", "--ignore-config", "--no-plugin-dirs", "--encoding", "utf-8", "-U"]
+        download = ["yt-dlp", "link"]
         self.assertEqual(self.run_yt_dlp(), [update, download])
         self.assertEqual(self.run_yt_dlp(), [download])
 

@@ -451,6 +451,12 @@ class WorkerTests(TestCase):
         self.assertEqual(code, 1)
         self.assertIn("medium is not on this computer", output.getvalue())
 
+    def test_failed_decode_with_partial_audio_does_not_finish_the_recording(self) -> None:
+        failed = subprocess.CompletedProcess([], 1, stdout=b"\0\0" * 100, stderr=b"truncated")
+        with patch.object(transcriber.subprocess, "run", return_value=failed), \
+                self.assertRaisesRegex(transcriber.TranscriberError, "finish.*truncated"):
+            transcriber.read_audio(self.base / "short.mp4")
+
     def test_a_video_without_sound_is_explained(self) -> None:
         silent = self.base / "silent.mp4"
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",

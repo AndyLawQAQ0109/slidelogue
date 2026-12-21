@@ -980,7 +980,8 @@ _JS_RUNTIMES = {"deno": None, "node": (22,), "bun": (1, 2, 11)}
 # Its titles and paths are read back as UTF-8. PYTHONIOENCODING, which says so to a
 # yt-dlp run by Python, is ignored by the yt-dlp.exe the app downloads: that would
 # answer in the code page of this Windows, and lose names written in any other.
-_YT_DLP = ("yt-dlp", "--encoding", "utf-8")
+# A user's yt-dlp configuration can enable cookies even when the UI says signed out.
+_YT_DLP = ("yt-dlp", "--ignore-config", "--no-plugin-dirs", "--encoding", "utf-8")
 
 
 def js_runtime() -> str | None:
@@ -2098,7 +2099,7 @@ class PipelineRunner:
         self._tried_to_update = True
         on_log("Checking for a newer yt-dlp…")
         try:
-            self._run_command(["yt-dlp", "-U"], on_log)
+            self._run_command([*_YT_DLP, "-U"], on_log)
         except PipelineCancelled:
             raise
         except PipelineError as error:

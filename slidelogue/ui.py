@@ -112,9 +112,8 @@ SIGN_IN_CHOICES = (SIGN_IN_NONE, SIGN_IN_FILE, *(b.capitalize() for b in COOKIE_
 
 _SIGN_IN_HINTS = {
     SIGN_IN_NONE: (
-        "Public videos need nothing here. For YouTube videos only your account can "
-        "see, click Paste cookies… and follow the steps there. For other sites, "
-        "choose Firefox or a cookies.txt file."
+        "Only download when the site and rights holder allow it. Signing in does "
+        "not grant download permission. Keep cookies private."
     ),
     SIGN_IN_FILE: (
         "Signed in with this cookies file. When those videos start failing, "
@@ -2099,7 +2098,8 @@ def report_unexpected(root: tk.Misc, kind: type[BaseException], error: BaseExcep
     path = record_error(details)
     message = f"{kind.__name__}: {error}"
     if path is not None:
-        message += f"\n\nThe details are in {path}. Please attach that file to a bug report."
+        message += (f"\n\nThe details are in {path}. Review it for private information "
+                    "before sharing an excerpt.")
     try:
         messagebox.showerror("Something went wrong", message, parent=root)
     except tk.TclError:  # the window is already gone

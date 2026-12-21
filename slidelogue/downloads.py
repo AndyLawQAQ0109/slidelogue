@@ -1,10 +1,9 @@
 """What the app downloads for itself: speech models, graphics card support, and
 the programs that fetch links.
 
-None of it is part of the app, because of its size or how often it changes. Every
-file is fetched from a fixed version and checked against a known SHA-256 before it
-is used, so a broken or tampered download is never loaded. A download that was
-interrupted carries on where it stopped.
+New downloads and complete files reused from the download cache are checked
+against pinned SHA-256 hashes. Interrupted downloads resume where they stopped.
+Installed files are separate from that cache. In particular, yt-dlp updates itself.
 
 Nothing here needs faster-whisper, so the window can look and download without
 loading it.
@@ -558,7 +557,8 @@ def move_location(
         sizes = {file: file.stat().st_size for file in files}
         total = sum(sizes.values())
         missing = [file for file in files
-                   if not _same_size(target / file.relative_to(source), sizes[file])]
+                   if not _same_content(file, target / file.relative_to(source),
+                                        sizes[file], cancelled)]
         _check_room(target, sum(sizes[file] for file in missing))
         done = total - sum(sizes[file] for file in missing)
         for file in missing:
@@ -626,6 +626,22 @@ def _same_size(file: Path, size: int) -> bool:
         return False
 
 
+def _digest(path: Path, cancelled: Callable[[], bool]) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        while block := source.read(_CHUNK):
+            if cancelled():
+                raise DownloadCancelled("Verification was stopped.")
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _same_content(source: Path, target: Path, size: int, cancelled: Callable[[], bool]) -> bool:
+    # Never discard a good original because a damaged copy had the right length.
+    return (_same_size(target, size)
+            and (source.samefile(target) or _digest(source, cancelled) == _digest(target, cancelled)))
+
+
 def _put_in_place(made: Path, target: Path) -> None:
     try:
         if not target.exists():
@@ -648,14 +664,14 @@ def fetch(
 ) -> None:
     """Download one file to `target`, carrying on from an earlier attempt.
 
-    Does nothing when it is already there. Raises DownloadCancelled when asked
+    Reuses only a verified copy. Raises DownloadCancelled when asked
     to stop, keeping what was fetched, and DownloadError when it cannot be done.
     """
-    if target.is_file() and target.stat().st_size == file.size:
-        on_progress(file.size, file.size)
-        return
     part = target.with_name(f"{target.name}.part")
     try:
+        if _same_size(target, file.size) and _digest(target, cancelled) == file.sha256:
+            on_progress(file.size, file.size)
+            return
         with part.open("ab+") as output:
             digest = _fetch_into(output, file, on_progress, cancelled)
         if digest != file.sha256:
@@ -677,6 +693,8 @@ def _fetch_into(
     done = 0
     output.seek(0)
     while block := output.read(_CHUNK):
+        if cancelled():
+            raise DownloadCancelled("Verification was stopped.")
         digest.update(block)
         done += len(block)
 
