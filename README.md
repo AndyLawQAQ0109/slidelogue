@@ -10,7 +10,7 @@ Whisper runs locally. No account or API key is needed for local recordings.
 
 [![Download for Windows](docs/windows.svg)][windows] [![Download for Linux](docs/linux.svg)][linux]
 
-[v0.1.1 release notes][release] · [Latest release](https://github.com/AndyLawQAQ0109/slidelogue/releases/latest) · [Install](#install) · [User guide](docs/USER_GUIDE.md)
+[v0.1.2 release notes][release] · [Latest release](https://github.com/AndyLawQAQ0109/slidelogue/releases/latest) · [Install](#install) · [User guide](docs/USER_GUIDE.md)
 
 **Preview the notes** · [PDF handout](docs/samples/pitch.notes.pdf) · [Markdown notes](docs/samples/pitch.notes.md)
 
@@ -48,7 +48,7 @@ Stop if the hashes differ. A matching checksum alone cannot verify the publisher
 ### Windows
 
 Windows 11 or Windows 10 22H2, 64-bit. [Download the installer][windows].
-In PowerShell, run `Get-FileHash .\Slidelogue-0.1.1-setup.exe` in the download folder.
+In PowerShell, run `Get-FileHash .\Slidelogue-0.1.2-setup.exe` in the download folder.
 
 The installer is unsigned. If SmartScreen says “Windows protected your PC”,
 **More info** shows the publisher and may offer **Run anyway**. Proceed only
@@ -65,7 +65,7 @@ Run `sha256sum --ignore-missing --check SHA256SUMS`. Once the Linux archive
 reports **OK**, unpack it in your home folder and start the app.
 
 ```sh
-tar -xzf Slidelogue-0.1.1-linux-x86_64.tar.gz
+tar -xzf Slidelogue-0.1.2-linux-x86_64.tar.gz
 Slidelogue/Slidelogue
 ```
 
@@ -95,7 +95,7 @@ For YouTube links, install Deno, Node.js 22+ or Bun.
 
 [Apache 2.0](LICENSE) · [Authors](AUTHORS) · [Third-party software](docs/DEVELOPMENT.md#built-with)
 
-[release]: https://github.com/AndyLawQAQ0109/slidelogue/releases/tag/v0.1.1
-[windows]: https://github.com/AndyLawQAQ0109/slidelogue/releases/download/v0.1.1/Slidelogue-0.1.1-setup.exe
-[linux]: https://github.com/AndyLawQAQ0109/slidelogue/releases/download/v0.1.1/Slidelogue-0.1.1-linux-x86_64.tar.gz
-[checksums]: https://github.com/AndyLawQAQ0109/slidelogue/releases/download/v0.1.1/SHA256SUMS
+[release]: https://github.com/AndyLawQAQ0109/slidelogue/releases/tag/v0.1.2
+[windows]: https://github.com/AndyLawQAQ0109/slidelogue/releases/download/v0.1.2/Slidelogue-0.1.2-setup.exe
+[linux]: https://github.com/AndyLawQAQ0109/slidelogue/releases/download/v0.1.2/Slidelogue-0.1.2-linux-x86_64.tar.gz
+[checksums]: https://github.com/AndyLawQAQ0109/slidelogue/releases/download/v0.1.2/SHA256SUMS
