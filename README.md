@@ -14,11 +14,11 @@ Whisper runs locally. No account or API key is needed for local recordings.
 
 **Preview the notes** · [PDF handout](docs/samples/pitch.notes.pdf) · [Markdown notes](docs/samples/pitch.notes.md)
 
-![Dark mode demo showing a slide with its transcript, a search for “pitch” across two lectures, and how to add a folder and start the queue](docs/demo.gif)
+![Slidelogue in dark mode. Paste a YouTube link, add an MP4 and an MP3, choose a model, then view the transcript, timed notes and slide PDF. Search across lectures and copy a flashcard prompt.](docs/demo.gif)
 
-Watch how a search for **pitch** finds the explanation in two different lectures.
-Slidelogue generated these notes from original slides and scripted captions.
-The demo simulates queue progress.
+The demo uses a sample link, original slides and scripted captions. Queue
+progress is simulated. The file preview shows the generated notes and PDF.
+**Use with AI…** lets you copy a prompt for your own AI chat.
 
 ## Your first lecture
 
