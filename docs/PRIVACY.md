@@ -9,7 +9,7 @@ authors of Slidelogue receive no data from the app.
 | When | It contacts | For |
 | --- | --- | --- |
 | Each start of the installed app | GitHub (`api.github.com`) | The number of the latest release, to tell you about a newer version |
-| You press **Download** in the window about a newer version (Windows) | GitHub | Its installer and the list of checksums |
+| You press **Download** in the window about a newer version | GitHub | Its installer, or its package on Linux, and the list of checksums |
 | You download a speech model | Hugging Face | The model |
 | You download graphics card support | The Python Package Index (`files.pythonhosted.org`) | NVIDIA's library |
 | You download support for links | GitHub | The programs yt-dlp and Deno |
@@ -51,4 +51,4 @@ pages before sharing a folder.
 Uninstalling offers to remove app-managed downloads, settings, pasted cookies and
 logs, as does `install.sh --remove` on Linux. This leaves recordings, output files,
 manually chosen cookie files and copies left in earlier source checkouts alone, and
-installers of newer versions, which the app saves in your Downloads folder.
+installers and packages of newer versions, which the app saves in your Downloads folder.

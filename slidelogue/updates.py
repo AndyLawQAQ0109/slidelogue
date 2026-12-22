@@ -1,13 +1,14 @@
-"""Whether a newer version of the app has been released, and fetching its installer.
+"""Whether a newer version of the app has been released, and fetching it.
 
 Asks GitHub for the number of the latest release, and sends nothing about the user
 or their computer, not even which version they have. docs/PRIVACY.md says so too:
 change them together.
 
-The installer is fetched only when the user asks for it, and opened only when they
-ask again (open_installer in programs.py). It is not signed yet, and its checksum comes
-from the same release, so the checksum finds a damaged download but not a release that
-somebody else has put there. Nothing here may install by itself.
+It is fetched only when the user asks for it, and installed only when they ask again:
+by its installer on Windows (open_installer in programs.py), by the app itself on Linux
+(linux_update.py). It is not signed yet, and its checksum comes from the same release, so
+the checksum finds a damaged download but not a release that somebody else has put there.
+Nothing here may install by itself.
 """
 
 from __future__ import annotations
@@ -30,12 +31,12 @@ _LATEST = f"https://api.github.com/repos/{_REPOSITORY}/releases/latest"
 # Opened rather than the address in GitHub's answer: what is opened stays ours to say.
 DOWNLOAD_PAGE = f"https://github.com/{_REPOSITORY}/releases/latest"
 _RELEASE = f"https://github.com/{_REPOSITORY}/releases/download"
-# On Linux there is no installer: the user unpacks the new version over the old one.
-INSTALLER_OFFERED = sys.platform == "win32"
+# How the names of the release's files end: "Build installer" makes them.
+_FILE = "setup.exe" if sys.platform == "win32" else "linux-x86_64.tar.gz"
 
 _TIMEOUT_SECONDS = 10
 _MOST_BYTES = 1024 * 1024  # the answer holds the release notes as well
-_MOST_INSTALLER_BYTES = 1024 * 1024 * 1024
+_MOST_FILE_BYTES = 1024 * 1024 * 1024
 _VERSION = re.compile(r"v?(\d{1,6}(?:\.\d{1,6}){1,3})")
 _DOWNLOADS_FOLDER = "{374DE290-123F-4565-9164-39C4925E467B}"  # what Windows calls it
 
@@ -82,12 +83,12 @@ def downloads_folder() -> Path:
     return folder if folder.is_dir() else Path.home()
 
 
-def download_installer(
+def download_version(
     version: str, folder: Path, on_progress: ProgressCallback, cancelled: Callable[[], bool]
 ) -> Path:
-    """Fetch the Windows installer of `version` into `folder` and check it against the
-    release's SHA256SUMS. Raises DownloadError, or DownloadCancelled, as fetch does."""
-    name = f"{APP_NAME}-{version}-setup.exe"
+    """Fetch the installer of `version`, or the package on Linux, into `folder` and check
+    it against the release's SHA256SUMS. Raises DownloadError, or DownloadCancelled, as fetch does."""
+    name = f"{APP_NAME}-{version}-{_FILE}"
     address = f"{_RELEASE}/v{version}"
     try:
         with _open(f"{address}/SHA256SUMS") as reply:
@@ -101,9 +102,9 @@ def download_installer(
             f"Could not get version {version} from GitHub: "
             f"{getattr(error, 'reason', None) or error}. Try again later.") from error
     sha256 = _checksum(sums, name)
-    if sha256 is None or not 0 < size <= _MOST_INSTALLER_BYTES:
+    if sha256 is None or not 0 < size <= _MOST_FILE_BYTES:
         raise DownloadError(
-            f"The release of version {version} has no installer that can be checked. "
+            f"The release of version {version} has no download that can be checked. "
             "Nothing was downloaded.")
     target = folder / name
     fetch(RemoteFile(name, f"{address}/{name}", size, sha256), target, on_progress, cancelled)

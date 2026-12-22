@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import queue
 import subprocess
+import sys
 import threading
 import tkinter as tk
 import tkinter.font as tkfont
@@ -36,6 +37,14 @@ from .downloads import (
     models_directory,
     move_location,
     nvidia_gpu,
+)
+from .linux_update import (
+    UpdateError,
+    app_folder,
+    open_elsewhere,
+    prepare,
+    put_in_place,
+    start_again,
 )
 from .notes import BROWSER_NAMES
 from .pipeline import (
@@ -97,8 +106,7 @@ from .settings import (
 )
 from .updates import (
     DOWNLOAD_PAGE,
-    INSTALLER_OFFERED,
-    download_installer,
+    download_version,
     downloads_folder,
     newer_version,
 )
@@ -358,6 +366,8 @@ class SlidelogueApp:
         self._last_output: Path | None = None
         self._lock: QueueLock | None = None
         self._lock_timer: str | None = None
+        # For main: a newer version is in place, to be opened once this window is gone.
+        self.start_again = False
         self._working = False
         self._current_row: str | None = None
         self._row_outcomes: dict[str, ItemOutcome] = {}
@@ -870,8 +880,7 @@ class SlidelogueApp:
     def _show_update(self, version: str) -> None:
         self.update_button.configure(
             text=f"Version {version} is available",
-            command=(lambda: self._show_new_version(version)) if INSTALLER_OFFERED
-            else self._open_download_page)
+            command=lambda: self._show_new_version(version))
         self.update_button.grid(row=0, column=1, sticky="ne", padx=(0, 16))
 
     def _open_download_page(self) -> None:
@@ -881,8 +890,9 @@ class SlidelogueApp:
                 f"The new version is at:\n\n{DOWNLOAD_PAGE}", parent=self.root)
 
     def _show_new_version(self, version: str) -> None:
-        """Download the installer of a newer version, and open it once the user says so."""
-        folder = downloads_folder()
+        """Download a newer version, and install it once the user says so: with its
+        installer, or on Linux by the app itself (see linux_update)."""
+        folder, linux = downloads_folder(), sys.platform == "linux"
         dialog = tk.Toplevel(self.root)
         dialog.title("New version")
         dialog.transient(self.root)
@@ -893,9 +903,9 @@ class SlidelogueApp:
             row=0, column=0, sticky="w")
         ttk.Label(
             body,
-            text=f"You have {__version__}. Download gets the installer from GitHub, saves it in "
-            f"{folder} and checks it against the checksum of the release. Your models and "
-            "settings stay.",
+            text=f"You have {__version__}. Download gets the {'package' if linux else 'installer'} "
+            f"from GitHub, saves it in {folder} and checks it against the checksum of the "
+            "release. Your models and settings stay.",
             style="Hint.TLabel", wraplength=460, justify="left",
         ).grid(row=1, column=0, sticky="w", pady=(2, 0))
         # Two lines from the start, so that the buttons stay where they are.
@@ -907,13 +917,18 @@ class SlidelogueApp:
         stop = threading.Event()
         messages: queue.Queue[tuple[str, object]] = queue.Queue()
 
-        def work() -> None:
+        def fetch() -> tuple[str, object]:
+            return "ready", download_version(
+                version, folder,
+                lambda done, total: messages.put(("progress", (done, total))), stop.is_set)
+
+        def work(task: Callable[[], tuple[str, object]]) -> None:
             try:
-                messages.put(("ready", download_installer(
-                    version, folder,
-                    lambda done, total: messages.put(("progress", (done, total))), stop.is_set)))
+                messages.put(task())
             except DownloadCancelled:
                 messages.put(("failed", "Stopped. It carries on from here next time."))
+            except UpdateError as error:
+                messages.put(("failed", f"{error} You still have {__version__}."))
             except DownloadError as error:
                 messages.put(("failed", str(error)))
             except Exception as error:  # noqa: BLE001 - or the dialog would wait forever
@@ -924,11 +939,11 @@ class SlidelogueApp:
             act_button.configure(state="disabled")
             close_button.configure(text="Stop")
             status.configure(text="Starting…")
-            threading.Thread(target=work, daemon=True).start()
+            threading.Thread(target=work, args=(fetch,), daemon=True).start()
             follow()
 
         def follow() -> None:
-            """Show what the download thread reports; only this thread may touch Tk."""
+            """Show what the thread at work reports; only this thread may touch Tk."""
             ended = False
             try:
                 while True:
@@ -944,10 +959,15 @@ class SlidelogueApp:
                     if kind == "ready":
                         self._append_log(f"Downloaded: {payload}")
                         status.configure(
-                            text=f"Downloaded and checked. Install closes {APP_NAME} and opens "
+                            text="Downloaded and checked. Install puts it in place of this "
+                            f"version in {app_folder()} and opens it." if linux else
+                            f"Downloaded and checked. Install closes {APP_NAME} and opens "
                             "the installer. Windows may ask about it first.")
                         act_button.configure(
                             text="Install", command=lambda: install(payload))  # type: ignore
+                    elif kind == "prepared":
+                        change_over()
+                        return
                     else:
                         bar.configure(value=0)
                         status.configure(text=str(payload))
@@ -956,20 +976,52 @@ class SlidelogueApp:
             if not ended and dialog.winfo_exists():
                 dialog.after(self.POLL_INTERVAL_MS, follow)
 
-        def install(installer: Path) -> None:
+        def install(file: Path) -> None:
             if self._working:
                 status.configure(text="The queue is still running. Press Install when it has "
-                                      f"ended, or open {installer.name} yourself later.")
+                                      "ended.")
+                return
+            if linux:
+                unpack(file)
                 return
             try:
-                opened = open_installer(installer)
+                opened = open_installer(file)
             except OSError as error:
-                status.configure(text=f"Could not open {installer}: {error.strerror or error}")
+                status.configure(text=f"Could not open {file}: {error.strerror or error}")
                 return
             if opened:
                 self._on_close()
 
+        def unpack(package: Path) -> None:
+            app = app_folder()
+            if open_elsewhere(app):
+                status.configure(text=f"{APP_NAME} is open in another window too. Close that "
+                                      "one, then press Install.")
+                return
+
+            def try_it() -> tuple[str, object]:
+                prepare(package, app)
+                return "prepared", None
+
+            act_button.configure(state="disabled")
+            close_button.configure(state="disabled")
+            status.configure(text="Unpacking the new version and trying it…")
+            threading.Thread(target=work, args=(try_it,), daemon=True).start()
+            follow()
+
+        def change_over() -> None:
+            try:
+                put_in_place(app_folder())
+            except OSError as error:
+                status.configure(text=f"Could not replace the app in {app_folder()}: "
+                                      f"{error.strerror or error}. You still have {__version__}.")
+                return
+            self.start_again = True
+            self._on_close()
+
         def close() -> None:
+            if close_button.instate(["disabled"]):
+                return  # it is stopping, or being unpacked
             if str(close_button.cget("text")) == "Stop":
                 stop.set()
                 close_button.configure(state="disabled")
@@ -2210,6 +2262,8 @@ def main() -> None:
     if packaged():  # the source is updated with git
         app.look_for_update()
     root.mainloop()
+    if app.start_again:
+        start_again(app_folder())
 
 
 def unexpected(error: Exception) -> str:

@@ -1,4 +1,4 @@
-"""The notice that there is a newer version, and its installer, without ever asking GitHub."""
+"""The notice that there is a newer version, and getting it, without ever asking GitHub."""
 
 import hashlib
 import io
@@ -9,13 +9,15 @@ import tkinter as tk
 import urllib.error
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest import TestCase, skipUnless
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from test_downloads import CONTENT, DownloadTestCase, _Server, never
 from test_prompts import _tk_available
 from slidelogue import programs, ui, updates
 from slidelogue.downloads import DownloadCancelled, DownloadError
+from slidelogue.linux_update import UpdateError
 
 
 class NewerVersionTests(TestCase):
@@ -65,8 +67,8 @@ class NewerVersionTests(TestCase):
             "User-agent": "Slidelogue", "Accept": "application/vnd.github+json"})
 
 
-class InstallerTests(DownloadTestCase):
-    NAME = "Slidelogue-0.9.2-setup.exe"
+class DownloadVersionTests(DownloadTestCase):
+    NAME = f"Slidelogue-0.9.2-{updates._FILE}"
 
     def setUp(self) -> None:
         super().setUp()
@@ -79,15 +81,15 @@ class InstallerTests(DownloadTestCase):
         _Server.files = {"/v0.9.2/SHA256SUMS": sums.encode(), f"/v0.9.2/{self.NAME}": CONTENT}
 
     def download(self, cancelled=never) -> Path:
-        return updates.download_installer("0.9.2", self.base, lambda *_: None, cancelled)
+        return updates.download_version("0.9.2", self.base, lambda *_: None, cancelled)
 
     def assert_nothing_kept(self) -> None:
         self.assertEqual(list(self.base.iterdir()), [])
 
-    def test_the_installer_is_saved_once_it_is_checked(self) -> None:
-        installer = self.download()
-        self.assertEqual(installer, self.base / self.NAME)
-        self.assertEqual(installer.read_bytes(), CONTENT)
+    def test_it_is_saved_once_it_is_checked(self) -> None:
+        file = self.download()
+        self.assertEqual(file, self.base / self.NAME)
+        self.assertEqual(file.read_bytes(), CONTENT)
 
     def test_one_that_does_not_match_its_checksum_is_not_kept(self) -> None:
         self.publish(f"{'0' * 64}  {self.NAME}\n")
@@ -105,7 +107,7 @@ class InstallerTests(DownloadTestCase):
                     self.download()
                 self.assert_nothing_kept()
 
-    def test_a_release_without_an_installer_is_an_error_to_show(self) -> None:
+    def test_a_release_without_it_is_an_error_to_show(self) -> None:
         _Server.files = {}
         with self.assertRaisesRegex(DownloadError, "0.9.2"):
             self.download()
@@ -205,9 +207,8 @@ class NoticeTests(TestCase):
         for timer in self.root.tk.splitlist(self.root.tk.call("after", "info")):
             self.root.tk.call("after", "cancel", timer)
 
-    def look(self, answer: str | None, installer: bool = False) -> None:
-        with patch.object(ui, "INSTALLER_OFFERED", installer), \
-                patch.object(ui, "newer_version", return_value=answer) as asked:
+    def look(self, answer: str | None) -> None:
+        with patch.object(ui, "newer_version", return_value=answer) as asked:
             self.app.look_for_update()
             until = time.monotonic() + 5
             while not asked.called or (answer and not self.app.update_button.winfo_manager()):
@@ -216,22 +217,22 @@ class NoticeTests(TestCase):
                 time.sleep(0.01)
         self.root.update()
 
-    def test_a_newer_version_is_shown_and_leads_to_its_download(self) -> None:
-        self.look("0.9.2")
+    def test_a_newer_version_is_shown_and_leads_to_what_is_new(self) -> None:
+        dialog = self.open()
         self.assertIn("0.9.2", self.app.update_button.cget("text"))
         with patch.object(ui.webbrowser, "open", return_value=True) as opened:
-            self.app.update_button.invoke()
+            self.press(dialog, "What is new")
         opened.assert_called_once_with(updates.DOWNLOAD_PAGE)
 
     def test_without_a_browser_the_address_is_given(self) -> None:
-        self.look("0.9.2")
+        dialog = self.open()
         with patch.object(ui.webbrowser, "open", return_value=False), \
                 patch.object(ui.messagebox, "showinfo") as told:
-            self.app.update_button.invoke()
+            self.press(dialog, "What is new")
         self.assertIn(updates.DOWNLOAD_PAGE, told.call_args.args[1])
 
     def open(self) -> tk.Toplevel:
-        self.look("0.9.2", installer=True)
+        self.look("0.9.2")
         self.app.update_button.invoke()
         dialog, = (w for w in self.root.winfo_children() if isinstance(w, tk.Toplevel))
         dialog.grab_release()
@@ -255,16 +256,19 @@ class NoticeTests(TestCase):
             self.root.update()
             time.sleep(0.01)
 
-    def downloaded(self) -> tk.Toplevel:
+    def downloaded(self, system: str = "win32") -> tk.Toplevel:
+        on = patch.object(ui, "sys", SimpleNamespace(platform=system))
+        on.start()
+        self.addCleanup(on.stop)
         dialog = self.open()
-        with patch.object(ui, "download_installer", return_value=Path("new-setup.exe")) as fetched:
+        with patch.object(ui, "download_version", return_value=Path("new-version")) as fetched:
             self.press(dialog, "Download")
             self.wait_for_text(dialog, "Downloaded and checked")
         self.assertEqual(fetched.call_args.args[0], "0.9.2")
         return dialog
 
-    def test_on_windows_nothing_is_downloaded_before_the_user_says_so(self) -> None:
-        with patch.object(ui, "download_installer") as fetched, \
+    def test_nothing_is_downloaded_before_the_user_says_so(self) -> None:
+        with patch.object(ui, "download_version") as fetched, \
                 patch.object(ui.webbrowser, "open") as opened:
             dialog = self.open()
             self.root.update()
@@ -278,7 +282,7 @@ class NoticeTests(TestCase):
                 patch.object(self.app, "_on_close") as closed:
             opened.side_effect = lambda _path: closed.assert_not_called() or True
             self.press(dialog, "Install")
-        opened.assert_called_once_with(Path("new-setup.exe"))
+        opened.assert_called_once_with(Path("new-version"))
         closed.assert_called_once_with()
 
     def test_the_app_stays_if_the_installer_does_not_open(self) -> None:
@@ -291,20 +295,67 @@ class NoticeTests(TestCase):
         self.wait_for_text(dialog, "blocked")
 
     def test_a_running_queue_is_not_cut_off(self) -> None:
-        dialog = self.downloaded()
-        self.app._working = True
-        with patch.object(ui, "open_installer") as opened:
-            self.press(dialog, "Install")
-        opened.assert_not_called()
-        self.wait_for_text(dialog, "still running")
-        self.app._working = False
+        for system, installs in (("win32", "open_installer"), ("linux", "prepare")):
+            with self.subTest(system=system):
+                dialog = self.downloaded(system)
+                self.app._working = True
+                with patch.object(ui, installs) as installing:
+                    self.press(dialog, "Install")
+                installing.assert_not_called()
+                self.wait_for_text(dialog, "still running")
+                self.app._working = False
+                dialog.destroy()
+
+    def install_on_linux(self, **steps: object) -> tuple[tk.Toplevel, MagicMock]:
+        """Press Install there, with what each step of linux_update does."""
+        dialog = self.downloaded("linux")
+        done = MagicMock()
+        done.open_elsewhere.return_value = False
+        done.configure_mock(**steps)
+        for name in ("open_elsewhere", "prepare", "put_in_place"):
+            step = patch.object(ui, name, getattr(done, name))
+            step.start()
+            self.addCleanup(step.stop)
+        closing = patch.object(self.app, "_on_close", done.close)
+        closing.start()
+        self.addCleanup(closing.stop)
+        self.press(dialog, "Install")
+        return dialog, done
+
+    def test_on_linux_the_app_puts_it_in_place_itself(self) -> None:
+        _dialog, done = self.install_on_linux()
+        until = time.monotonic() + 5
+        while not done.close.called:
+            self.assertLess(time.monotonic(), until, "timed out")
+            self.root.update()
+            time.sleep(0.01)
+        self.assertEqual([call[0] for call in done.method_calls],
+                         ["open_elsewhere", "prepare", "put_in_place", "close"])
+        self.assertEqual(done.prepare.call_args.args[0], Path("new-version"))
+        self.assertTrue(self.app.start_again)
+
+    def test_on_linux_the_app_stays_as_it_is_if_a_step_fails(self) -> None:
+        for step, error in (("prepare", UpdateError("does not run")),
+                            ("put_in_place", OSError(13, "Permission denied"))):
+            with self.subTest(step=step):
+                dialog, done = self.install_on_linux(**{f"{step}.side_effect": error})
+                self.wait_for_text(dialog, "You still have")
+                done.close.assert_not_called()
+                self.assertFalse(self.app.start_again)
+                self.press(dialog, "Install")  # it can be tried again
+                dialog.destroy()
+
+    def test_on_linux_another_window_has_to_be_closed_first(self) -> None:
+        dialog, done = self.install_on_linux(**{"open_elsewhere.return_value": True})
+        self.wait_for_text(dialog, "another window")
+        done.prepare.assert_not_called()
 
     def test_a_download_that_fails_can_be_tried_again(self) -> None:
         dialog = self.open()
-        with patch.object(ui, "download_installer", side_effect=DownloadError("no network")):
+        with patch.object(ui, "download_version", side_effect=DownloadError("no network")):
             self.press(dialog, "Download")
             self.wait_for_text(dialog, "no network")
-        with patch.object(ui, "download_installer", return_value=Path("new-setup.exe")):
+        with patch.object(ui, "download_version", return_value=Path("new-version")):
             self.press(dialog, "Download")
             self.wait_for_text(dialog, "Downloaded and checked")
 
@@ -315,13 +366,21 @@ class NoticeTests(TestCase):
 
 
 class StartTests(TestCase):
-    def start(self, packaged: bool):
+    def start(self, packaged: bool, updated: bool = False):
         with patch.object(ui, "packaged", return_value=packaged), \
                 patch.object(ui, "use_own_programs"), patch.object(ui, "hold_running_mark"), \
-                patch.object(ui.tk, "Tk"), patch.object(ui, "SlidelogueApp") as window:
+                patch.object(ui.tk, "Tk"), patch.object(ui, "SlidelogueApp") as window, \
+                patch.object(ui, "start_again") as self.started_again:
+            window.return_value.start_again = updated
             ui.main()
         return window.return_value.look_for_update
 
     def test_only_the_installed_app_looks(self) -> None:
         self.start(packaged=True).assert_called_once_with()
         self.start(packaged=False).assert_not_called()
+
+    def test_the_new_version_is_opened_only_after_an_update(self) -> None:
+        self.start(packaged=True)
+        self.started_again.assert_not_called()
+        self.start(packaged=True, updated=True)
+        self.started_again.assert_called_once_with(ui.app_folder())

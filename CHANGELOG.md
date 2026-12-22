@@ -4,6 +4,30 @@
 
 What is new in each version, newest first. The part for a version is also the text of its [release](https://github.com/AndyLawQAQ0109/slidelogue/releases).
 
+## 0.1.2
+
+Slidelogue can now update itself, on Windows and on Linux, once you say so.
+
+**What is new**
+
+- When there is a newer version, the button at the top of the window opens a small window instead of the download page. **Download** gets the new version from GitHub and checks it against the checksum of the release. **Install** puts it in place. Nothing is downloaded or installed until you ask for it.
+- On Windows, **Install** closes the app and opens the installer.
+- On Linux, **Install** first tries whether the new version runs on your system. Then it replaces the app and opens the new version. If anything fails, you keep the version you have.
+- **Install** waits until the queue has ended. Models, settings, cookies and logs stay.
+
+**Updating from 0.1.1**
+
+Version 0.1.1 cannot do this yet, so this once, download the new version below. On Windows, run the installer over the old version. On Linux, close the app and unpack the new version over the old folder.
+
+**Which file to download**
+
+- **Windows 10 and 11**: `Slidelogue-0.1.2-setup.exe`
+- **Linux** (Ubuntu 22.04, Debian 12, Fedora 36 or later): `Slidelogue-0.1.2-linux-x86_64.tar.gz`
+- `SHA256SUMS` lists the SHA-256 checksums of the downloads.
+- `ffmpeg-sources.tar` is only the source code of the FFmpeg inside. You do not need it.
+
+How to [install it](https://github.com/AndyLawQAQ0109/slidelogue#install) is in the README. The Windows installer is still unsigned, so Windows may warn about it.
+
 ## 0.1.1
 
 The first public release. Slidelogue turns lecture videos into their slides, each with what was said on it, on your own computer.
