@@ -20,6 +20,20 @@ The demo uses a sample link, original slides and scripted captions. Queue
 progress is simulated. The file preview shows the generated notes and PDF.
 **Use with AI…** lets you copy a prompt for your own AI chat.
 
+## What you get
+
+**A PDF handout for every lecture.** Each slide, the time it was on screen, and
+what was said while it was there. The text is selectable.
+
+<img src="docs/samples/pdf-handout.png" width="560" alt="Two pages of a PDF handout. Each page shows a slide image with its time range, such as 00:14–00:29, and the timestamped words spoken during it.">
+
+**One page for the whole course.** Search every lecture as you type, offline.
+Click a time to open the video at that second.
+
+![The course page in a browser. Lectures are listed on the left. A search for "pitch" finds 2 paragraphs, and the matching paragraph is highlighted under its slide.](docs/samples/course-search.png)
+
+Both images use the Sound Lab sample with scripted captions.
+
 ## Your first lecture
 
 1. Open **Download…** and get the **turbo** speech model (about 1.6 GB).
