@@ -393,9 +393,9 @@ The app works the same on Linux, but for this:
 - **Graphics cards** are not used; the processor does the transcribing.
 - **`.url` files** still say where each transcript came from, but most file managers do
   not open the recording when you double-click them. The times in the course notes page do.
-- **Updating and removing** goes by the folder you unpacked: unpack a newer version over
-  it. Run `Slidelogue/install.sh` again if you move the folder. To uninstall,
-  run `Slidelogue/install.sh --remove` and then delete the folder.
+- **Moving and removing** goes by the folder you unpacked. Run `Slidelogue/install.sh`
+  again if you move it. To uninstall, run `Slidelogue/install.sh --remove` and then
+  delete the folder.
 
 ## Updating and uninstalling
 
@@ -405,12 +405,17 @@ window. Nothing is downloaded or installed by itself, and without an answer, off
 example, nothing is said. Run from its source, the app does not ask.
 [PRIVACY.md](PRIVACY.md) lists everything the app uses the internet for.
 
-- **On Windows** the button opens a window. **Download** saves the installer in your
-  Downloads folder and checks it against the release's `SHA256SUMS`; one that does not
-  match is deleted. **Install** then closes the app and opens the installer, which works
-  as it did the first time, so Windows may warn about it again. A matching checksum shows
-  that the file arrived as it was released, not who released it.
-- **On Linux** the button opens the download page. Unpack the new version over the old one.
+The button opens a window. **Download** saves the new version in your Downloads folder and
+checks it against the release's `SHA256SUMS`; a file that does not match is deleted. A
+matching checksum shows that the file arrived as it was released, not who released it.
+**Install** waits until the queue has ended. Then:
+
+- **On Windows** it closes the app and opens the installer, which works as it did the
+  first time, so Windows may warn about it again.
+- **On Linux** it unpacks the new version and tries whether it runs on your system. Only
+  then does it replace the app's own files in the folder you unpacked, and open the new
+  version. If anything fails, the version you have stays. You can also close the app and
+  unpack a newer version over the old one yourself, which is how to update from 0.1.1.
 
 Installing a newer version over the old one keeps models, settings, cookies and logs.
 Uninstalling asks whether to delete those too, in every folder you have used for
