@@ -23,9 +23,12 @@ from .downloads import YT_DLP, YT_DLP_UPDATED, programs_directory
 CHECK_FLAG = "--check"
 RUNNING_MARK = "Slidelogue-running"
 _UPDATE_SECONDS = 24 * 60 * 60
+_CANCELLED = 1223  # what Windows calls ERROR_CANCELLED
 
 # What use_own_programs put on PATH, for it to take back when the place changes.
 _on_path: set[str] = set()
+# The handle of the mark while hold_running_mark has it.
+_running_mark: int | None = None
 
 
 def packaged() -> bool:
@@ -87,11 +90,39 @@ def use_system_certificates() -> None:
 def hold_running_mark() -> None:
     """Let the installer see that the app is open, until this process ends: it asks
     to close it first, rather than replace or delete files in use."""
-    if packaged() and sys.platform == "win32":
-        import ctypes
+    global _running_mark
+    if packaged() and sys.platform == "win32" and _running_mark is None:
+        create = ctypes.windll.kernel32.CreateMutexW
+        create.restype = ctypes.c_void_p
+        # Only open_installer closes it: else Windows does when the process ends.
+        # setup.iss has the name.
+        _running_mark = create(None, False, RUNNING_MARK)
 
-        # Never closed: Windows does that when the process ends. setup.iss has the name.
-        ctypes.windll.kernel32.CreateMutexW(None, False, RUNNING_MARK)
+
+def open_installer(installer: Path) -> bool:
+    """Start the installer of a newer version, for the app to close right after.
+
+    False if the user said no when Windows asked about it. Raises OSError when it
+    cannot be started. Either way the app then stays open as it was.
+    """
+    global _running_mark
+    if _running_mark is not None:
+        # Or the installer, which can be faster than the app is gone, asks to close it.
+        ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(_running_mark))
+        _running_mark = None
+    # The installer offers to start the new version, which would otherwise take itself
+    # for a part of this one: PyInstaller's programs tell their own through this.
+    os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    try:
+        os.startfile(installer)  # type: ignore[attr-defined]
+    except OSError as error:
+        hold_running_mark()
+        if getattr(error, "winerror", None) == _CANCELLED:
+            return False
+        raise
+    finally:
+        os.environ.pop("PYINSTALLER_RESET_ENVIRONMENT", None)
+    return True
 
 
 def finish_with(task: Callable[[], int]) -> NoReturn:
